@@ -1,7 +1,8 @@
-import { Head } from '@inertiajs/react'
-import type { BreadcrumbItem } from '@/types'
-import AppLayout from '@/layouts/app-layout';
 import { index } from '@/actions/App/Http/Controllers/AdminController';
+import AdminList from '@/components/admin-list';
+import AppLayout from '@/layouts/app-layout';
+import type { BreadcrumbItem } from '@/types';
+import { Head } from '@inertiajs/react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -12,19 +13,16 @@ const breadcrumbs: BreadcrumbItem[] = [
         title: 'Administrators',
         href: index().url,
     },
-
 ];
 
-
 const Administrators = () => {
-    
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Administrators" />
 
-
+            <AdminList />
         </AppLayout>
-    )
-}
+    );
+};
 
-export default Administrators
+export default Administrators;

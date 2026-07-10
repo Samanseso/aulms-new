@@ -35,7 +35,7 @@ export default function CreateSchoolYearModal({ setOpen, schoolYear = undefined,
 
     return (
         <Dialog open={true} onOpenChange={setOpen}>
-            <DialogContent className="bg-white lg:max-w-lg">
+            <DialogContent className="bg-card lg:max-w-lg">
                 <DialogTitle>{editMode ? 'Edit School Year' : 'Create School Year'}</DialogTitle>
                 <DialogDescription>
                     {editMode ? 'Update the details of the school year.' : 'Fill in the details to create a new school year.'}
@@ -97,7 +97,7 @@ export default function CreateSchoolYearModal({ setOpen, schoolYear = undefined,
                                             className="h-4 w-4"
                                             defaultChecked={editMode ? schoolYearData?.is_active : false}
                                         />
-                                        <span className="text-sm text-gray-600">Mark this school year as active</span>
+                                        <span className="text-sm text-gray-600 dark:text-neutral-400">Mark this school year as active</span>
                                         <InputError className="mt-2" message={errors.is_active} />
                                     </div>
                                 </div>

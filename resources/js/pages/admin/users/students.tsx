@@ -1,8 +1,8 @@
-import { Head, usePage } from '@inertiajs/react'
-import type { BreadcrumbItem } from '@/types'
+import StudentList from '@/components/student-list';
 import AppLayout from '@/layouts/app-layout';
 import { index } from '@/routes/student';
-import StudentList from '@/components/student-list';
+import type { BreadcrumbItem } from '@/types';
+import { Head, usePage } from '@inertiajs/react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -13,23 +13,18 @@ const breadcrumbs: BreadcrumbItem[] = [
         title: 'Students',
         href: index().url,
     },
-
 ];
 
-
 const Students = () => {
-
     const { props } = usePage<{ students: any }>();
-    
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Students" />
 
             <StudentList />
-
-
         </AppLayout>
-    )
-}
+    );
+};
 
-export default Students
+export default Students;

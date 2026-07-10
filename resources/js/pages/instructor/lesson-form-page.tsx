@@ -1,7 +1,6 @@
 import { LessonForm } from '@/components/instructor/lesson-form';
 import InstructorClassroomLayout from '@/layouts/instructor-classroom-layout';
 import type { Lesson, Section } from '@/types';
-import { router } from '@inertiajs/react';
 
 interface InstructorLessonFormPageProps {
     section: Section;

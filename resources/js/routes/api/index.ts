@@ -1,6 +1,6 @@
-import rubrics from './rubrics'
+import rubrics from './rubrics';
 const api = {
     rubrics: Object.assign(rubrics, rubrics),
-}
+};
 
-export default api
+export default api;

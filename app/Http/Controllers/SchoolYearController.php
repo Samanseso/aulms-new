@@ -17,7 +17,7 @@ class SchoolYearController extends Controller
 
         $query = SchoolYear::query()
             ->with(['academicTerms.termsCalendar'])
-            ->orderBy('start_year', 'desc');
+            ->orderBy('created_at', 'desc');
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
@@ -28,6 +28,20 @@ class SchoolYearController extends Controller
 
         return Inertia::render('admin/academic/school-years', [
             'schoolYears' => $query->paginate($rows)->withQueryString(),
+        ]);
+    }
+
+    public function create()
+    {
+        return Inertia::render('admin/academic/school-year-form', [
+            'schoolYear' => null,
+        ]);
+    }
+
+    public function edit(SchoolYear $schoolYear)
+    {
+        return Inertia::render('admin/academic/school-year-form', [
+            'schoolYear' => $schoolYear,
         ]);
     }
 
@@ -45,7 +59,7 @@ class SchoolYearController extends Controller
             'is_active' => (bool) ($validated['is_active'] ?? false),
         ]);
 
-        return back()->with([
+        return redirect()->route('school-year.index')->with([
             'modal_status'  => 'success',
             'modal_action'  => 'create',
             'modal_title'   => 'Create successful!',
@@ -72,7 +86,7 @@ class SchoolYearController extends Controller
             'is_active' => (bool) ($validated['is_active'] ?? $schoolYear->is_active),
         ]);
 
-        return back()->with([
+        return redirect()->route('school-year.index')->with([
             'modal_status'  => 'success',
             'modal_action'  => 'update',
             'modal_title'   => 'Update successful!',

@@ -12,12 +12,7 @@ interface CopyPerformanceTaskDialogProps {
     onOpenChange: (open: boolean) => void;
 }
 
-export function CopyPerformanceTaskDialog({
-    performanceTask,
-    sections,
-    currentSectionId,
-    onOpenChange,
-}: CopyPerformanceTaskDialogProps) {
+export function CopyPerformanceTaskDialog({ performanceTask, sections, currentSectionId, onOpenChange }: CopyPerformanceTaskDialogProps) {
     const targetSections = sections.filter((section) => section.section_id !== currentSectionId);
     const { data, setData, post, processing, errors } = useForm({
         school_year: '2025-2026',
@@ -39,15 +34,13 @@ export function CopyPerformanceTaskDialog({
     return (
         <Dialog open={true} onOpenChange={onOpenChange}>
             <DialogContent className="bg-white sm:max-w-2xl">
-                <DialogHeader className="-m-6 mb-0 border-b border-slate-200 bg-[#00443f] px-6 py-4 text-left text-white">
+                <DialogHeader className="-m-6 mb-0 border-b border-slate-200 px-6 py-4 text-left">
                     <DialogTitle className="text-base">COPY PERFORMANCE TASK</DialogTitle>
-                    <DialogDescription className="text-white/70">
-                        Copy {performanceTask.title} to another assigned class.
-                    </DialogDescription>
+                    <DialogDescription className="text-slate-700">Copy {performanceTask.title} to another assigned class.</DialogDescription>
                 </DialogHeader>
 
-                <div className="pt-4">
-                    <h3 className="text-center text-sm font-medium text-slate-700">{performanceTask.title}</h3>
+                <div className="">
+                    <h3 className="rounded-sm bg-slate-200 py-4 text-center text-sm font-medium text-slate-700">{performanceTask.title}</h3>
 
                     <div className="mt-6 grid gap-4 sm:grid-cols-2">
                         <div>

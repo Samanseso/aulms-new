@@ -17,10 +17,12 @@ class Response extends Model
         'user_id',
         'score',
         'meta',
+        'started_at',
     ];
 
     protected $casts = [
-        'meta' => 'array',
+        'meta'       => 'array',
+        'started_at' => 'datetime',
     ];
     public function answers()
     {
@@ -29,11 +31,11 @@ class Response extends Model
 
     public function quiz()
     {
-        return $this->belongsTo(Quiz::class);
+        return $this->belongsTo(Quiz::class, 'quiz_id', 'quiz_id');
     }
 
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'user_id', 'user_id');
     }
 }

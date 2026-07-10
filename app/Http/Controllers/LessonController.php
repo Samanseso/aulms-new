@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Lesson;
 use App\Models\LessonFile;
 use App\Models\Section;
+use App\Support\LmsNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -33,6 +34,12 @@ class LessonController extends Controller
             ],
             'sections' => Section::query()
                 ->where('instructor_id', $instructor->instructor_id)
+                ->when(\App\Models\SchoolYear::activeId(), function ($query, $activeSchoolYearId) {
+                    $query->where(function ($sub) use ($activeSchoolYearId) {
+                        $sub->where('school_year_id', $activeSchoolYearId)
+                            ->orWhereNull('school_year_id');
+                    });
+                })
                 ->with(['subject', 'course'])
                 ->orderBy('code')
                 ->get(),
@@ -84,7 +91,7 @@ class LessonController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, LmsNotificationService $notifications): RedirectResponse
     {
         $validated = $request->validate([
             'section_id'       => ['required', 'integer', 'exists:sections,section_id'],
@@ -109,6 +116,17 @@ class LessonController extends Controller
         ]);
 
         $this->storeLessonMaterial($request, $lesson);
+        $this->audit('lesson.created', $lesson);
+
+        if ($lesson->published_at) {
+            $notifications->createForSectionStudents(
+                $section,
+                'lesson.published',
+                "New Lesson: {$lesson->title}",
+                "A new lesson has been posted in {$section->code}.",
+                "/lms/classes/{$section->section_id}/lessons"
+            );
+        }
 
         return redirect()->route('instructor.classes.lessons', ["section" => $section->section_id])->with($this->modalFlash('Lesson', 'create', "Lesson {$lesson->title} was created successfully."));
     }
@@ -132,6 +150,7 @@ class LessonController extends Controller
         unset($validated['lesson_material']);
         $lesson->update($validated);
         $this->storeLessonMaterial($request, $lesson);
+        $this->audit('lesson.updated', $lesson);
 
         return redirect()->route('instructor.classes.lessons', ["section" => $lesson->section_id])->with($this->modalFlash('Lesson', 'update', "Lesson {$lesson->title} was updated successfully."));
     }
@@ -142,8 +161,15 @@ class LessonController extends Controller
         $this->ensureLessonBelongsToInstructor($lesson, $instructor->instructor_id);
 
         $lessonTitle = $lesson->title;
-        $lesson->files()->delete();
+        $lesson->loadMissing('files');
+
+        foreach ($lesson->files as $file) {
+            $this->deletePublicFile($file->url);
+            $file->delete();
+        }
+
         $lesson->delete();
+        $this->audit('lesson.deleted', null, ['title' => $lessonTitle]);
 
         return back()->with($this->modalFlash('Lesson', 'delete', "Lesson {$lessonTitle} was deleted successfully."));
     }
@@ -179,6 +205,8 @@ class LessonController extends Controller
                 ]);
             }
         }
+
+        $this->audit('lesson.copied', $lesson, ['target_sections' => $sections->pluck('section_id')->toArray()]);
 
         return back()->with($this->modalFlash('Lesson', 'copy', "Lesson {$lesson->title} was copied to {$sections->count()} section(s) successfully."));
     }
@@ -216,5 +244,25 @@ class LessonController extends Controller
             'original_name' => $file->getClientOriginalName(),
             'uploaded_by' => $request->user()->user_id,
         ]);
+    }
+
+    private function deletePublicFile(?string $url): void
+    {
+        if (blank($url)) {
+            return;
+        }
+
+        if (str_starts_with($url, 'http://') || str_starts_with($url, 'https://')) {
+            return;
+        }
+
+        $path = parse_url($url, PHP_URL_PATH) ?: $url;
+        $path = str_starts_with($path, '/storage/')
+            ? substr($path, strlen('/storage/'))
+            : ltrim($path, '/');
+
+        if ($path !== '' && ! str_starts_with($path, 'http')) {
+            Storage::disk('public')->delete($path);
+        }
     }
 }

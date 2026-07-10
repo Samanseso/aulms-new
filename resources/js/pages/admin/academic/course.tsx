@@ -1,12 +1,12 @@
-import { Head, usePage } from '@inertiajs/react';
-import type { BreadcrumbItem } from '@/types';
+import CourseList from '@/components/course-list';
 import AppLayout from '@/layouts/app-layout';
 import { index } from '@/routes/course';
-import CourseList from '@/components/course-list';
+import type { BreadcrumbItem } from '@/types';
+import { Head, usePage } from '@inertiajs/react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
-        title: 'Academic Management',
+        title: 'Academic',
         href: '',
     },
     {

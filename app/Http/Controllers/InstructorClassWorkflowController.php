@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Section;
+use App\Support\GradeComputationService;
+use App\Support\LmsAnalyticsService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -20,7 +22,7 @@ class InstructorClassWorkflowController extends Controller
         ]);
     }
 
-    public function studentProgress(Request $request, Section $section): Response
+    public function studentProgress(Request $request, Section $section, LmsAnalyticsService $analytics): Response
     {
         $this->prepare($request, $section);
         $section->loadCount(['lessons', 'activities', 'performanceTasks', 'quizzes']);
@@ -35,10 +37,11 @@ class InstructorClassWorkflowController extends Controller
                 'performanceTasks' => $section->performance_tasks_count,
                 'quizzes' => $section->quizzes_count,
             ],
+            'analytics' => $analytics->sectionAnalytics($section),
         ]);
     }
 
-    public function classRecord(Request $request, Section $section): Response
+    public function classRecord(Request $request, Section $section, GradeComputationService $grades): Response
     {
         $this->prepare($request, $section);
 
@@ -55,6 +58,7 @@ class InstructorClassWorkflowController extends Controller
             'activities' => $section->activities,
             'performanceTasks' => $section->performanceTasks,
             'quizzes' => $section->quizzes,
+            'gradebook' => $grades->sectionGradebook($section),
         ]);
     }
 

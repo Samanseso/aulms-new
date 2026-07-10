@@ -6,8 +6,12 @@ use App\Models\Quiz;
 use App\Models\QuizQuestion;
 use App\Models\Response as QuizResponse;
 use App\Models\Section;
+use App\Support\LmsAnalyticsService;
+use App\Support\LmsNotificationService;
+use App\Support\QuizScoringService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -49,14 +53,14 @@ class QuizController extends Controller
         return $this->editFor($request, $section, $quiz, 'exam', 'Exam');
     }
 
-    public function showQuiz(Request $request, Section $section, Quiz $quiz): Response
+    public function showQuiz(Request $request, Section $section, Quiz $quiz, LmsAnalyticsService $analytics): Response
     {
-        return $this->showFor($request, $section, $quiz, 'quiz', 'Quiz');
+        return $this->showFor($request, $section, $quiz, 'quiz', 'Quiz', $analytics);
     }
 
-    public function showExam(Request $request, Section $section, Quiz $quiz): Response
+    public function showExam(Request $request, Section $section, Quiz $quiz, LmsAnalyticsService $analytics): Response
     {
-        return $this->showFor($request, $section, $quiz, 'exam', 'Exam');
+        return $this->showFor($request, $section, $quiz, 'exam', 'Exam', $analytics);
     }
 
     public function store(Request $request): RedirectResponse
@@ -74,8 +78,13 @@ class QuizController extends Controller
             'randomize_questions' => (bool) ($validated['randomize_questions'] ?? false),
             'show_results_immediately' => (bool) ($validated['show_results_immediately'] ?? false),
         ]);
+        $this->audit('quiz.created', $quiz, ['title' => $quiz->title, 'type' => $quiz->type]);
 
-        return redirect()->route($quiz->type === 'exam' ? 'instructor.classes.exam' : 'instructor.classes.quiz', ["section" => $section->section_id])->with($this->modalFlash($quiz->type === 'exam' ? 'Exam' : 'Quiz', 'create', "{$quiz->title} was created successfully."));
+        return redirect()->route($quiz->type === 'exam' ? 'instructor.classes.exam' : 'instructor.classes.quiz.questions', [
+            "section" => $section->section_id,
+            "quiz"    => $quiz->quiz_id,
+        ])
+        ->with($this->modalFlash($quiz->type === 'exam' ? 'Exam' : 'Quiz', 'create', "{$quiz->title} was created successfully. You can add questions now."));
     }
 
     public function update(Request $request, Quiz $quiz): RedirectResponse
@@ -87,6 +96,7 @@ class QuizController extends Controller
         $validated['randomize_questions'] = (bool) ($validated['randomize_questions'] ?? false);
         $validated['show_results_immediately'] = (bool) ($validated['show_results_immediately'] ?? false);
         $quiz->update($validated);
+        $this->audit('quiz.updated', $quiz, ['title' => $quiz->title]);
 
         return redirect()->route($quiz->type === 'exam' ? 'instructor.classes.exam' : 'instructor.classes.quiz', ["section" => $quiz->section_id])->with($this->modalFlash($quiz->type === 'exam' ? 'Exam' : 'Quiz', 'update', "{$quiz->title} was updated successfully."));
     }
@@ -98,7 +108,18 @@ class QuizController extends Controller
 
         $quizTitle = $quiz->title;
         $quizType = $quiz->type === 'exam' ? 'Exam' : 'Quiz';
-        $quiz->delete();
+
+        DB::transaction(function () use ($quiz) {
+            $quiz->loadMissing('questions');
+
+            foreach ($quiz->questions as $question) {
+                $this->deletePublicFile($question->media_url);
+                $question->delete();
+            }
+
+            $quiz->delete();
+        });
+        $this->audit('quiz.deleted', $quiz, ['title' => $quizTitle]);
 
         return back()->with($this->modalFlash($quizType, 'delete', "{$quizTitle} was deleted successfully."));
     }
@@ -213,20 +234,107 @@ class QuizController extends Controller
         $this->ensureQuizBelongsToInstructor($question->quiz, $instructor->instructor_id);
 
         $quiz = $question->quiz;
+        $this->deletePublicFile($question->media_url);
         $question->delete();
         $this->syncTotalPoints($quiz);
 
         return back()->with($this->modalFlash('Question', 'delete', 'Question was deleted successfully.'));
     }
 
-    public function postToStudents(Request $request, Quiz $quiz): RedirectResponse
+    public function reorderQuestions(Request $request, Quiz $quiz): RedirectResponse
+    {
+        $instructor = $this->instructorFor($request);
+        $this->ensureQuizBelongsToInstructor($quiz, $instructor->instructor_id);
+
+        $validated = $request->validate([
+            'question_ids' => ['required', 'array', 'min:1'],
+            'question_ids.*' => ['required', 'integer', 'exists:quiz_questions,question_id'],
+        ]);
+
+        $questionIds = collect($validated['question_ids'])->map(fn ($id) => (int) $id)->values();
+        $existingIds = $quiz->questions()->pluck('question_id')->map(fn ($id) => (int) $id)->values();
+
+        abort_unless($questionIds->sort()->values()->all() === $existingIds->sort()->values()->all(), 422);
+
+        DB::transaction(function () use ($questionIds) {
+            foreach ($questionIds as $index => $questionId) {
+                QuizQuestion::query()
+                    ->where('question_id', $questionId)
+                    ->update(['sort_order' => $index + 1]);
+            }
+        });
+
+        return back()->with($this->modalFlash('Questions', 'update', 'Question order was saved successfully.'));
+    }
+
+    public function postToStudents(Request $request, Quiz $quiz, LmsNotificationService $notifications): RedirectResponse
     {
         $instructor = $this->instructorFor($request);
         $this->ensureQuizBelongsToInstructor($quiz, $instructor->instructor_id);
 
         $quiz->update(['status' => 'published']);
+        $quiz->loadMissing('section');
+        $this->audit('quiz.published', $quiz, ['title' => $quiz->title]);
+
+        if ($quiz->section) {
+            $assessmentTitle = $quiz->type === 'exam' ? 'Exam' : 'Quiz';
+
+            $notifications->createForSectionStudents(
+                $quiz->section,
+                'assessment_published',
+                "{$assessmentTitle} posted: {$quiz->title}",
+                "{$assessmentTitle} #{$quiz->quiz_no} is now available.",
+                "/lms/classes/{$quiz->section_id}/{$quiz->type}/{$quiz->quiz_id}"
+            );
+        }
 
         return back()->with($this->modalFlash($quiz->type === 'exam' ? 'Exam' : 'Quiz', 'publish', "{$quiz->title} was posted to students successfully."));
+    }
+
+    public function gradeResponse(Request $request, QuizResponse $response, QuizScoringService $scoring, LmsNotificationService $notifications): RedirectResponse
+    {
+        $response->loadMissing('quiz.section');
+        $quiz = $response->quiz;
+        abort_unless($quiz, 404);
+
+        $instructor = $this->instructorFor($request);
+        $this->ensureQuizBelongsToInstructor($quiz, $instructor->instructor_id);
+
+        $validated = $request->validate([
+            'manual_scores' => ['nullable', 'array'],
+            'manual_scores.*' => ['nullable', 'numeric', 'min:0'],
+            'manual_feedback' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        $manualScores = $validated['manual_scores'] ?? [];
+        $meta = $response->meta ?? [];
+        $answers = is_array($meta['answers'] ?? null) ? $meta['answers'] : [];
+        $finalScore = $scoring->finalScore($quiz, $answers, $manualScores);
+
+        $response->update([
+            'score' => $finalScore,
+            'meta' => [
+                ...$meta,
+                'objective_score' => $scoring->objectiveScore($quiz, $answers),
+                'manual_scores' => $manualScores,
+                'manual_feedback' => $validated['manual_feedback'] ?? null,
+                'manual_review_required' => false,
+                'reviewed_by' => $request->user()->user_id,
+                'reviewed_at' => now()->toDateTimeString(),
+                'total_points' => $quiz->questions()->sum('points'),
+            ],
+        ]);
+        $this->audit('quiz_response.graded', $response, ['quiz_id' => $quiz->quiz_id, 'score' => $finalScore]);
+
+        $notifications->createForUser(
+            $response->user_id,
+            'assessment_graded',
+            ($quiz->type === 'exam' ? 'Exam' : 'Quiz').' graded: '.$quiz->title,
+            "Your score is {$finalScore} / {$quiz->total_points}.",
+            "/lms/classes/{$quiz->section_id}/{$quiz->type}/{$quiz->quiz_id}"
+        );
+
+        return back()->with($this->modalFlash('Quiz response', 'grade', 'Quiz response was graded successfully.'));
     }
 
     public function finalize(Request $request, Quiz $quiz): RedirectResponse
@@ -303,7 +411,7 @@ class QuizController extends Controller
         ]);
     }
 
-    private function showFor(Request $request, Section $section, Quiz $quiz, string $type, string $title): Response
+    private function showFor(Request $request, Section $section, Quiz $quiz, string $type, string $title, LmsAnalyticsService $analytics): Response
     {
         $instructor = $this->instructorFor($request);
         $this->ensureSectionBelongsToInstructor($section, $instructor->instructor_id);
@@ -347,6 +455,7 @@ class QuizController extends Controller
             'responses' => $responses,
             'assessmentType' => $type,
             'title' => $title,
+            'analytics' => $analytics->quizAnalytics($quiz),
         ]);
     }
 
@@ -410,6 +519,12 @@ class QuizController extends Controller
     {
         return Section::query()
             ->where('instructor_id', $instructorId)
+            ->when(\App\Models\SchoolYear::activeId(), function ($query, $activeSchoolYearId) {
+                $query->where(function ($sub) use ($activeSchoolYearId) {
+                    $sub->where('school_year_id', $activeSchoolYearId)
+                        ->orWhereNull('school_year_id');
+                });
+            })
             ->with(['subject', 'course'])
             ->orderBy('code')
             ->get();
@@ -451,10 +566,31 @@ class QuizController extends Controller
 
         $file = $request->file('media_file');
         $path = $file->store('quiz-question-media', 'public');
+        $this->deletePublicFile($question->media_url);
 
         $question->update([
             'media_url' => Storage::url($path),
             'media_original_name' => $file->getClientOriginalName(),
         ]);
+    }
+
+    private function deletePublicFile(?string $url): void
+    {
+        if (blank($url)) {
+            return;
+        }
+
+        if (str_starts_with($url, 'http://') || str_starts_with($url, 'https://')) {
+            return;
+        }
+
+        $path = parse_url($url, PHP_URL_PATH) ?: $url;
+        $path = str_starts_with($path, '/storage/')
+            ? substr($path, strlen('/storage/'))
+            : ltrim($path, '/');
+
+        if ($path !== '' && ! str_starts_with($path, 'http')) {
+            Storage::disk('public')->delete($path);
+        }
     }
 }

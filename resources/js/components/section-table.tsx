@@ -1,180 +1,272 @@
-import { Section, Student } from "@/types";
-import { cn } from "@/lib/utils";
-import { Link, usePage } from "@inertiajs/react";
-import { Calendar, Clock, EllipsisVertical, PenBox, Trash, User, Users } from "lucide-react";
-import { SetStateAction, useState } from "react";
+import { Link } from '@inertiajs/react';
+import { CheckedState } from '@radix-ui/react-checkbox';
+import { EllipsisVertical, ExternalLink, PenBox, Trash, TriangleAlert } from 'lucide-react';
+import { type Dispatch, type SetStateAction } from 'react';
 
-import ManageSection from "./manage-section";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from "./ui/dropdown-menu";
-import { Button } from "./ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { show } from "@/routes/section";
+import { cn } from '@/lib/utils';
+import { destroy, show } from '@/routes/section';
+import type { Section } from '@/types';
+
+import { useConfirmAction } from './context/confirm-action-context';
+import { Button } from './ui/button';
+import { Checkbox } from './ui/checkbox';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 
 interface SectionTableProps {
     sections: Section[];
     columns: string[];
     selectedData: number[];
-    setSelectedData: React.Dispatch<SetStateAction<number[]>>;
-    setOpenCreateModal: React.Dispatch<SetStateAction<boolean>>;
-    setEditSection: React.Dispatch<SetStateAction<Section | undefined>>;
+    setSelectedData: Dispatch<SetStateAction<number[]>>;
     showAcademicContext?: boolean;
 }
 
-function initials(value: string | null | undefined) {
-    return (value || 'SC')
-        .split(' ')
-        .map((part) => part[0] || '')
-        .join('')
-        .slice(0, 2)
-        .toUpperCase();
+function instructorName(section: Section) {
+    if (!section.instructor) {
+        return 'No instructor';
+    }
+
+    return [section.instructor.first_name, section.instructor.last_name].filter(Boolean).join(' ');
 }
 
-export default function SectionTable({
-    sections,
-    columns,
-    selectedData,
-    setSelectedData,
-    setOpenCreateModal,
-    setEditSection,
-    showAcademicContext = false,
-}: SectionTableProps) {
-    const { props } = usePage<{ students: Student[] }>();
-    const [openSection, setOpenSection] = useState<Section | null>(null);
+function formatSchedule(schedule: Section['schedule']) {
+    if (Array.isArray(schedule)) {
+        return schedule.join(', ');
+    }
+
+    return schedule?.trim() || '';
+}
+
+function formatMeetingTime(value?: string | null) {
+    if (!value) {
+        return '';
+    }
+
+    const match = value.match(/(?:T|\s|^)(\d{1,2}):(\d{2})/);
+
+    if (!match) {
+        return value;
+    }
+
+    const hour = Number(match[1]);
+    const minute = match[2];
+    const period = hour >= 12 ? 'PM' : 'AM';
+    const displayHour = hour % 12 || 12;
+
+    return `${displayHour}:${minute} ${period}`;
+}
+
+function scheduleDescription(section: Section) {
+    const schedule = formatSchedule(section.schedule);
+    const startsAt = formatMeetingTime(section.meeting_starts_at);
+    const endsAt = formatMeetingTime(section.meeting_ends_at);
+    const time = startsAt && endsAt ? `${startsAt} - ${endsAt}` : startsAt || endsAt;
 
     return (
-        <div className="w-full h-full max-h-[calc(100vh-220px)] overflow-auto [&::-webkit-scrollbar]:w-0 px-5 pb-5">
-            {openSection && (
-                <ManageSection
-                    section={openSection}
-                    students={props.students}
-                    setOpen={setOpenSection}
-                />
-            )}
+        <>
+            <div className="font-medium">{schedule}</div>
+            <div className="text-xs text-slate-500 dark:text-neutral-400">{time}</div>
+        </>
+    );
+    // return [schedule, time].filter(Boolean).join(" ") || "-";
+}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {sections.map((section) => (
-                    <Card
-                        key={section.section_id}
-                        className="overflow-hidden border-slate-200 bg-white shadow-sm hover:shadow-md"
-                    >
-                        {/* Gradient Header */}
-                        <div className="relative overflow-hidden bg-linear-to-br from-blue-100 via-white to-sky-100 px-6 py-8">
-                            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(239,68,68,0.15),_transparent_35%),radial-gradient(circle_at_bottom_left,_rgba(239,68,68,0.18),_transparent_35%)]" />
-                            <div className="relative flex items-start justify-between gap-3">
-                                <div className="min-w-0 flex-1">
-                                    <p className="text-xs uppercase tracking-[0.25em] text-slate-500">
-                                        {showAcademicContext
-                                            ? (section.subject?.code || section.code)
-                                            : section.code}
-                                    </p>
-                                    <h3 className="mt-2 text-xl font-semibold text-slate-900 truncate">
-                                        {showAcademicContext
-                                            ? (section.subject?.name || section.code)
-                                            : section.code}
-                                    </h3>
-                                    {showAcademicContext && (
-                                        <p className="mt-1 text-sm text-slate-600 truncate">
-                                            {section.code}
-                                        </p>
-                                    )}
-                                </div>
-                                <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-lg font-semibold text-white shadow-lg">
-                                    {initials(
-                                        showAcademicContext
-                                            ? (section.subject?.code || section.code)
-                                            : section.code
-                                    )}
-                                </div>
-                            </div>
-                        </div>
+function OccupancyProgress({ enrolled, limit }: { enrolled: number; limit: number }) {
+    const safeLimit = limit > 0 ? limit : 40;
+    const percentage = Math.min((enrolled / safeLimit) * 100, 100);
+    const radius = 14;
+    const circumference = 2 * Math.PI * radius;
+    const strokeDashoffset = circumference - (percentage / 100) * circumference;
 
-                        <CardContent className="space-y-4 p-6">
-                            {/* Academic context block */}
+    let color = 'text-emerald-700 stroke-emerald-700'; // Green
+    let bgColor = 'text-emerald-200';
+    let statusText = 'Many available';
+
+    const available = safeLimit - enrolled;
+
+    if (enrolled > safeLimit) {
+        color = 'text-rose-600 stroke-rose-600 animate-pulse';
+        bgColor = 'text-rose-100';
+        statusText = 'Exceeded';
+    } else if (enrolled === safeLimit) {
+        color = 'text-red-500 stroke-red-500';
+        bgColor = 'text-red-100';
+        statusText = 'Maximum';
+    } else if (available <= 5) {
+        color = 'text-amber-500 stroke-amber-500';
+        bgColor = 'text-amber-100';
+        statusText = 'Few available';
+    }
+
+    return (
+        <div className="flex items-center gap-2" title={`${enrolled} / ${safeLimit} enrolled (${statusText})`}>
+            <div className="relative flex h-8 w-8 items-center justify-center">
+                <svg className="h-full w-full -rotate-90 transform">
+                    <circle cx="16" cy="16" r={radius} className={cn('stroke-current', bgColor)} strokeWidth="2.5" fill="transparent" />
+                    <circle
+                        cx="16"
+                        cy="16"
+                        r={radius}
+                        className={cn('stroke-current transition-all duration-300', color)}
+                        strokeWidth="2.5"
+                        fill="transparent"
+                        strokeDasharray={circumference}
+                        strokeDashoffset={strokeDashoffset}
+                        strokeLinecap="round"
+                    />
+                </svg>
+                <span className="absolute text-[9px] font-bold text-slate-700 dark:text-neutral-200">{Math.round((enrolled / safeLimit) * 100)}%</span>
+            </div>
+
+            <div className="flex min-w-0 flex-col">
+                {/* <span className="text-xs font-semibold text-slate-700">
+                    {enrolled} / {safeLimit}
+                </span> */}
+                {enrolled > safeLimit && (
+                    <span className="mt-0.5 flex items-center gap-2 rounded border border-rose-100 bg-rose-50 px-1 py-0.5 text-xs font-medium whitespace-nowrap text-rose-600">
+                        <TriangleAlert className="size-3.5" /> Exceeded by {enrolled - safeLimit}
+                    </span>
+                )}
+            </div>
+        </div>
+    );
+}
+
+export default function SectionTable({ sections, selectedData, setSelectedData, showAcademicContext = false }: SectionTableProps) {
+    const { confirmActionContentCreateModal } = useConfirmAction();
+
+    const updateSelectedData = (sectionId: number) => {
+        if (selectedData.includes(sectionId)) {
+            setSelectedData((prev) => prev.filter((id) => id !== sectionId));
+        } else {
+            setSelectedData((prev) => [...prev, sectionId]);
+        }
+    };
+
+    const selectAllData = (checked: CheckedState) => {
+        if (checked === true) {
+            setSelectedData(sections.map((section) => section.section_id));
+        } else {
+            setSelectedData([]);
+        }
+    };
+
+    return (
+        <div className="h-full max-h-[calc(100vh-275px)] w-full table-fixed overflow-auto border-b [&::-webkit-scrollbar]:w-0">
+            <table className="w-full">
+                <thead>
+                    <tr className="border-t">
+                        <th className="ps-7 pe-2">
+                            <Checkbox
+                                className="mt-1.5 size-5"
+                                checked={sections.length > 0 && selectedData.length === sections.length}
+                                onCheckedChange={selectAllData}
+                            />
+                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-500 uppercase">Section Code</th>
+                        {showAcademicContext && (
+                            <>
+                                <th className="px-4 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-500 uppercase">Course</th>
+                                <th className="px-4 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-500 uppercase">Subject</th>
+                            </>
+                        )}
+                        <th className="px-4 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-500 uppercase">Instructor</th>
+                        <th className="px-4 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-500 uppercase">Schedule</th>
+                        <th className="px-4 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-500 uppercase">Capacity</th>
+                        <th className="ps-2 pe-7"></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {sections.map((section, index) => (
+                        <tr
+                            key={section.section_id}
+                            className={cn('border-t border-gray-300 dark:border-neutral-800', index % 2 === 0 ? 'bg-stone-100 dark:bg-neutral-800/40' : '', 'hover:bg-blue-100 dark:hover:bg-neutral-800/70')}
+                        >
+                            <td className="ps-7 pe-2">
+                                <div className="flex justify-center">
+                                    <Checkbox
+                                        className="size-5 bg-white dark:bg-neutral-800"
+                                        checked={selectedData.includes(section.section_id)}
+                                        onCheckedChange={() => updateSelectedData(section.section_id)}
+                                    />
+                                </div>
+                            </td>
+
+                            <td className="px-4 py-4 text-sm">
+                                <Link href={show(section.code)} className="text-slate-800 hover:text-blue-600 dark:text-neutral-200 dark:hover:text-blue-400">
+                                    {section.code}
+                                </Link>
+                            </td>
+
                             {showAcademicContext && (
-                                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                                    <p className="text-xs font-semibold uppercase text-slate-500">
-                                        {section.course?.code || "Course"}
-                                    </p>
-                                    <p className="text-xs text-slate-500 mt-0.5">
-                                        {section.course?.branch?.name ? `${section.course.branch.name}` : ""}
-                                        {section.course?.department?.name ? ` · ${section.course.department.name}` : ""}
-                                    </p>
-                                </div>
+                                <>
+                                    <td className="px-4 py-4 text-sm">
+                                        <div className="font-medium">{section.course?.code || '-'}</div>
+                                        <div className="text-xs text-slate-500 dark:text-neutral-400">
+                                            {[section.course?.branch?.name, section.course?.department?.name].filter(Boolean).join(' / ') || '-'}
+                                        </div>
+                                    </td>
+                                    <td className="px-4 py-4 text-sm">
+                                        <div className="font-medium">{section.subject?.code || '-'}</div>
+                                        <div className="text-xs text-slate-500 dark:text-neutral-400">{section.subject?.name || '-'}</div>
+                                    </td>
+                                </>
                             )}
 
-                            {/* Info rows */}
-                            <div className="space-y-2 text-sm text-slate-600">
-                                <div className="flex items-center gap-2">
-                                    <User className="size-4 shrink-0 text-slate-400" />
-                                    <span className="truncate">
-                                        {section.instructor
-                                            ? `${section.instructor.first_name} ${section.instructor.last_name}`
-                                            : <span className="italic text-slate-400">No instructor</span>}
-                                    </span>
+                            <td className="px-4 py-4 text-sm">{instructorName(section)}</td>
+                            <td className="px-4 py-4 text-sm">{scheduleDescription(section)}</td>
+                            <td className="px-4 py-4 text-sm">
+                                <OccupancyProgress enrolled={section.enrollments?.length ?? 0} limit={section.max_students ?? 40} />
+                            </td>
+
+                            <td className="py-1 ps-2 pe-7 text-sm">
+                                <div className="flex items-center justify-center">
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button size="sm" variant="ghost">
+                                                <EllipsisVertical className="size-4" />
+                                            </Button>
+                                        </DropdownMenuTrigger>
+
+                                        <DropdownMenuContent align="end">
+                                            <DropdownMenuItem asChild>
+                                                <Link href={show(section.code)}>
+                                                    <ExternalLink className="size-4 text-slate-500" />
+                                                    Open
+                                                </Link>
+                                            </DropdownMenuItem>
+
+                                            <DropdownMenuSeparator />
+
+                                            <DropdownMenuItem asChild>
+                                                <Link href={route('section.edit', section.section_id)}>
+                                                    <PenBox className="size-4 text-blue-500" />
+                                                    Edit
+                                                </Link>
+                                            </DropdownMenuItem>
+
+                                            <DropdownMenuSeparator />
+
+                                            <DropdownMenuItem
+                                                onClick={() =>
+                                                    confirmActionContentCreateModal({
+                                                        url: destroy(section.section_id),
+                                                        message: 'Are you sure you want to delete this section?',
+                                                        action: 'Delete',
+                                                    })
+                                                }
+                                            >
+                                                <Trash className="size-4 text-rose-500" />
+                                                Delete
+                                            </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
                                 </div>
-
-                                <div className="flex items-center gap-2">
-                                    <Users className="size-4 shrink-0 text-slate-400" />
-                                    <span>{section.enrollments.length} enrolled</span>
-                                </div>
-
-                                <div className="flex items-center gap-2">
-                                    <Calendar className="size-4 shrink-0 text-slate-400" />
-                                    <span className="truncate">
-                                        {section.schedule
-                                            ? section.schedule
-                                            : <span className="italic text-slate-400">No schedule</span>}
-                                    </span>
-                                </div>
-
-                                <div className="flex items-center gap-2">
-                                    <Clock className="size-4 shrink-0 text-slate-400" />
-                                    <span>
-                                        {section.meeting_starts_at ?? "-"} to {section.meeting_ends_at ?? "-"}
-                                    </span>
-                                </div>
-                            </div>
-
-                            {/* Actions */}
-                            <div className="flex gap-3">
-                                <Link href={show(section.code)} className="flex-1">
-                                    <Button className="w-full">Open Section</Button>
-                                </Link>
-
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="secondary" size="icon">
-                                            <EllipsisVertical className="size-4" />
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end" side="top" sideOffset={15}>
-                                        <DropdownMenuItem
-                                            onClick={() => {
-                                                setEditSection(section);
-                                                setOpenCreateModal(true);
-                                            }}
-                                        >
-                                            <PenBox className="size-4 text-blue-500" />
-                                            Edit
-                                        </DropdownMenuItem>
-                                        <DropdownMenuSeparator />
-                                        <DropdownMenuItem>
-                                            <Trash className="size-4 text-rose-500" />
-                                            Delete
-                                        </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </div>
-                        </CardContent>
-                    </Card>
-                ))}
-            </div>
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
         </div>
     );
 }

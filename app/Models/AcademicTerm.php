@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class AcademicTerm extends Model
 {
@@ -36,9 +37,21 @@ class AcademicTerm extends Model
         return $this->belongsTo(SchoolYear::class, 'school_year_id', 'school_year_id');
     }
 
-    public function attendanceRecords(): HasMany
+    public function attendances(): HasMany
     {
-        return $this->hasMany(AttendanceRecord::class, 'academic_term_id', 'academic_term_id');
+        return $this->hasMany(Attendance::class, 'academic_term_id', 'academic_term_id');
+    }
+
+    public function attendanceRecords(): HasManyThrough
+    {
+        return $this->hasManyThrough(
+            AttendanceRecord::class,
+            Attendance::class,
+            'academic_term_id',
+            'attendance_id',
+            'academic_term_id',
+            'attendance_id'
+        );
     }
 
     public function termsCalendar(): HasMany

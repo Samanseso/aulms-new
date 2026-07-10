@@ -1,6 +1,5 @@
-import { RouteDefinition } from '@/wayfinder';
-import React, { createContext, useState, useContext, SetStateAction } from 'react';
 import { ModalType } from '@/types';
+import React, { createContext, SetStateAction, useContext, useState } from 'react';
 
 interface ModalContextProps {
     modalContent: ModalType | undefined;
@@ -15,17 +14,13 @@ export const ModalProvider = ({ children }: { children: React.ReactNode }) => {
 
     const createModal = (data: ModalType | undefined) => {
         setModalContent(data);
-    }
+    };
 
-    return (
-        <ModalContext.Provider value={{ modalContent , setModalContent, createModal}}>
-            {children}
-        </ModalContext.Provider>
-    );
+    return <ModalContext.Provider value={{ modalContent, setModalContent, createModal }}>{children}</ModalContext.Provider>;
 };
 
 export const useModal = () => {
     const context = useContext(ModalContext);
     if (!context) throw new Error('useModal must be within Modal Provider');
     return context;
-}
+};

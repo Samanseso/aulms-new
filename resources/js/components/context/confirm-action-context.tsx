@@ -1,6 +1,5 @@
-import { RouteDefinition } from '@/wayfinder';
-import React, { createContext, useState, useContext, SetStateAction } from 'react';
 import { ActionModalContentType } from '@/types';
+import React, { createContext, SetStateAction, useContext, useState } from 'react';
 
 interface ConfirmDeleteContextProps {
     confirmActionContent: ActionModalContentType | undefined;
@@ -15,10 +14,10 @@ export const ConfirmActionProvider = ({ children }: { children: React.ReactNode 
 
     const confirmActionContentCreateModal = (data: ActionModalContentType | undefined) => {
         setConfirmActionContent(data);
-    }
+    };
 
     return (
-        <ConfirmActionContext.Provider value={{ confirmActionContent , setConfirmActionContent, confirmActionContentCreateModal}}>
+        <ConfirmActionContext.Provider value={{ confirmActionContent, setConfirmActionContent, confirmActionContentCreateModal }}>
             {children}
         </ConfirmActionContext.Provider>
     );
@@ -28,4 +27,4 @@ export const useConfirmAction = () => {
     const context = useContext(ConfirmActionContext);
     if (!context) throw new Error('useModal must be within Modal Provider');
     return context;
-}
+};

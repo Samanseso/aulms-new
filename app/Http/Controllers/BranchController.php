@@ -15,20 +15,42 @@ class BranchController extends Controller
         $search = trim((string) $request->input('search', ''));
         $rows = min(max((int) $request->input('rows', 10), 1), 100);
 
-        $query = Branch::query()
-            ->with(['departments'])
-            ->orderBy('name');
+        $sortBy = $request->input('sort_by', 'created_at');
+        $sortDir = $request->input('sort_dir', 'desc');
+
+        $allowedSorts = ['name', 'address', 'contact', 'created_at'];
+        if (!in_array($sortBy, $allowedSorts)) {
+            $sortBy = 'created_at';
+        }
+        $sortDir = in_array(strtolower($sortDir), ['asc', 'desc']) ? $sortDir : 'desc';
 
         if ($search !== '') {
-            $query->where(function ($inner) use ($search) {
-                $inner->where('name', 'like', "%{$search}%")
-                      ->orWhere('address', 'like', "%{$search}%")
-                      ->orWhere('contact', 'like', "%{$search}%");
-            });
+            $query = Branch::search($search)
+                ->query(fn ($q) => $q->with(['departments'])
+                    ->orderBy("branches.{$sortBy}", $sortDir)
+                );
+        } else {
+            $query = Branch::query()
+                ->with(['departments'])
+                ->orderBy($sortBy, $sortDir);
         }
 
         return Inertia::render('admin/utility/branch', [
             'branches' => $query->paginate($rows)->withQueryString(),
+        ]);
+    }
+
+    public function create()
+    {
+        return Inertia::render('admin/utility/branch-form', [
+            'branch' => null,
+        ]);
+    }
+
+    public function edit(Branch $branch)
+    {
+        return Inertia::render('admin/utility/branch-form', [
+            'branch' => $branch,
         ]);
     }
 

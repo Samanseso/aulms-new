@@ -1,186 +1,216 @@
-import { queryParams, type RouteQueryOptions, type RouteDefinition, applyUrlDefaults } from './../../../../wayfinder'
+import { applyUrlDefaults, queryParams, type RouteDefinition, type RouteQueryOptions } from './../../../../wayfinder';
 /**
-* @see \App\Http\Controllers\AttendanceController::index
- * @see app/Http/Controllers/AttendanceController.php:23
+ * @see \App\Http\Controllers\AttendanceController::index
+ * @see app/Http/Controllers/AttendanceController.php:24
  * @route '/instructor/classes/{section}/attendance'
  */
-export const index = (args: { section: number | { section_id: number } } | [section: number | { section_id: number } ] | number | { section_id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+export const index = (
+    args: { section: number | { section_id: number } } | [section: number | { section_id: number }] | number | { section_id: number },
+    options?: RouteQueryOptions,
+): RouteDefinition<'get'> => ({
     url: index.url(args, options),
     method: 'get',
-})
+});
 
 index.definition = {
-    methods: ["get","head"],
+    methods: ['get', 'head'],
     url: '/instructor/classes/{section}/attendance',
-} satisfies RouteDefinition<["get","head"]>
+} satisfies RouteDefinition<['get', 'head']>;
 
 /**
-* @see \App\Http\Controllers\AttendanceController::index
- * @see app/Http/Controllers/AttendanceController.php:23
+ * @see \App\Http\Controllers\AttendanceController::index
+ * @see app/Http/Controllers/AttendanceController.php:24
  * @route '/instructor/classes/{section}/attendance'
  */
-index.url = (args: { section: number | { section_id: number } } | [section: number | { section_id: number } ] | number | { section_id: number }, options?: RouteQueryOptions) => {
+index.url = (
+    args: { section: number | { section_id: number } } | [section: number | { section_id: number }] | number | { section_id: number },
+    options?: RouteQueryOptions,
+) => {
     if (typeof args === 'string' || typeof args === 'number') {
-        args = { section: args }
+        args = { section: args };
     }
 
-            if (typeof args === 'object' && !Array.isArray(args) && 'section_id' in args) {
-            args = { section: args.section_id }
-        }
-    
+    if (typeof args === 'object' && !Array.isArray(args) && 'section_id' in args) {
+        args = { section: args.section_id };
+    }
+
     if (Array.isArray(args)) {
         args = {
-                    section: args[0],
-                }
+            section: args[0],
+        };
     }
 
-    args = applyUrlDefaults(args)
+    args = applyUrlDefaults(args);
 
     const parsedArgs = {
-                        section: typeof args.section === 'object'
-                ? args.section.section_id
-                : args.section,
-                }
+        section: typeof args.section === 'object' ? args.section.section_id : args.section,
+    };
 
-    return index.definition.url
-            .replace('{section}', parsedArgs.section.toString())
-            .replace(/\/+$/, '') + queryParams(options)
-}
+    return index.definition.url.replace('{section}', parsedArgs.section.toString()).replace(/\/+$/, '') + queryParams(options);
+};
 
 /**
-* @see \App\Http\Controllers\AttendanceController::index
- * @see app/Http/Controllers/AttendanceController.php:23
+ * @see \App\Http\Controllers\AttendanceController::index
+ * @see app/Http/Controllers/AttendanceController.php:24
  * @route '/instructor/classes/{section}/attendance'
  */
-index.get = (args: { section: number | { section_id: number } } | [section: number | { section_id: number } ] | number | { section_id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
+index.get = (
+    args: { section: number | { section_id: number } } | [section: number | { section_id: number }] | number | { section_id: number },
+    options?: RouteQueryOptions,
+): RouteDefinition<'get'> => ({
     url: index.url(args, options),
     method: 'get',
-})
+});
 /**
-* @see \App\Http\Controllers\AttendanceController::index
- * @see app/Http/Controllers/AttendanceController.php:23
+ * @see \App\Http\Controllers\AttendanceController::index
+ * @see app/Http/Controllers/AttendanceController.php:24
  * @route '/instructor/classes/{section}/attendance'
  */
-index.head = (args: { section: number | { section_id: number } } | [section: number | { section_id: number } ] | number | { section_id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
+index.head = (
+    args: { section: number | { section_id: number } } | [section: number | { section_id: number }] | number | { section_id: number },
+    options?: RouteQueryOptions,
+): RouteDefinition<'head'> => ({
     url: index.url(args, options),
     method: 'head',
-})
+});
 
 /**
-* @see \App\Http\Controllers\AttendanceController::markScheduledStudent
- * @see app/Http/Controllers/AttendanceController.php:81
- * @route '/instructor/classes/{section}/attendance/students'
+ * @see \App\Http\Controllers\AttendanceController::create
+ * @see app/Http/Controllers/AttendanceController.php:42
+ * @route '/instructor/classes/{section}/attendance/create'
  */
-export const markScheduledStudent = (args: { section: number | { section_id: number } } | [section: number | { section_id: number } ] | number | { section_id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
-    url: markScheduledStudent.url(args, options),
-    method: 'post',
-})
+export const create = (
+    args: { section: number | { section_id: number } } | [section: number | { section_id: number }] | number | { section_id: number },
+    options?: RouteQueryOptions,
+): RouteDefinition<'get'> => ({
+    url: create.url(args, options),
+    method: 'get',
+});
 
-markScheduledStudent.definition = {
-    methods: ["post"],
-    url: '/instructor/classes/{section}/attendance/students',
-} satisfies RouteDefinition<["post"]>
+create.definition = {
+    methods: ['get', 'head'],
+    url: '/instructor/classes/{section}/attendance/create',
+} satisfies RouteDefinition<['get', 'head']>;
 
 /**
-* @see \App\Http\Controllers\AttendanceController::markScheduledStudent
- * @see app/Http/Controllers/AttendanceController.php:81
- * @route '/instructor/classes/{section}/attendance/students'
+ * @see \App\Http\Controllers\AttendanceController::create
+ * @see app/Http/Controllers/AttendanceController.php:42
+ * @route '/instructor/classes/{section}/attendance/create'
  */
-markScheduledStudent.url = (args: { section: number | { section_id: number } } | [section: number | { section_id: number } ] | number | { section_id: number }, options?: RouteQueryOptions) => {
+create.url = (
+    args: { section: number | { section_id: number } } | [section: number | { section_id: number }] | number | { section_id: number },
+    options?: RouteQueryOptions,
+) => {
     if (typeof args === 'string' || typeof args === 'number') {
-        args = { section: args }
+        args = { section: args };
     }
 
-            if (typeof args === 'object' && !Array.isArray(args) && 'section_id' in args) {
-            args = { section: args.section_id }
-        }
-    
+    if (typeof args === 'object' && !Array.isArray(args) && 'section_id' in args) {
+        args = { section: args.section_id };
+    }
+
     if (Array.isArray(args)) {
         args = {
-                    section: args[0],
-                }
+            section: args[0],
+        };
     }
 
-    args = applyUrlDefaults(args)
+    args = applyUrlDefaults(args);
 
     const parsedArgs = {
-                        section: typeof args.section === 'object'
-                ? args.section.section_id
-                : args.section,
-                }
+        section: typeof args.section === 'object' ? args.section.section_id : args.section,
+    };
 
-    return markScheduledStudent.definition.url
-            .replace('{section}', parsedArgs.section.toString())
-            .replace(/\/+$/, '') + queryParams(options)
-}
+    return create.definition.url.replace('{section}', parsedArgs.section.toString()).replace(/\/+$/, '') + queryParams(options);
+};
 
 /**
-* @see \App\Http\Controllers\AttendanceController::markScheduledStudent
- * @see app/Http/Controllers/AttendanceController.php:81
- * @route '/instructor/classes/{section}/attendance/students'
+ * @see \App\Http\Controllers\AttendanceController::create
+ * @see app/Http/Controllers/AttendanceController.php:42
+ * @route '/instructor/classes/{section}/attendance/create'
  */
-markScheduledStudent.post = (args: { section: number | { section_id: number } } | [section: number | { section_id: number } ] | number | { section_id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
-    url: markScheduledStudent.url(args, options),
+create.get = (
+    args: { section: number | { section_id: number } } | [section: number | { section_id: number }] | number | { section_id: number },
+    options?: RouteQueryOptions,
+): RouteDefinition<'get'> => ({
+    url: create.url(args, options),
+    method: 'get',
+});
+/**
+ * @see \App\Http\Controllers\AttendanceController::create
+ * @see app/Http/Controllers/AttendanceController.php:42
+ * @route '/instructor/classes/{section}/attendance/create'
+ */
+create.head = (
+    args: { section: number | { section_id: number } } | [section: number | { section_id: number }] | number | { section_id: number },
+    options?: RouteQueryOptions,
+): RouteDefinition<'head'> => ({
+    url: create.url(args, options),
+    method: 'head',
+});
+
+/**
+ * @see \App\Http\Controllers\AttendanceController::store
+ * @see app/Http/Controllers/AttendanceController.php:58
+ * @route '/instructor/classes/{section}/attendance'
+ */
+export const store = (
+    args: { section: number | { section_id: number } } | [section: number | { section_id: number }] | number | { section_id: number },
+    options?: RouteQueryOptions,
+): RouteDefinition<'post'> => ({
+    url: store.url(args, options),
     method: 'post',
-})
+});
+
+store.definition = {
+    methods: ['post'],
+    url: '/instructor/classes/{section}/attendance',
+} satisfies RouteDefinition<['post']>;
 
 /**
-* @see \App\Http\Controllers\AttendanceController::updateScheduledClassStatus
- * @see app/Http/Controllers/AttendanceController.php:47
- * @route '/instructor/classes/{section}/attendance/class-status'
+ * @see \App\Http\Controllers\AttendanceController::store
+ * @see app/Http/Controllers/AttendanceController.php:58
+ * @route '/instructor/classes/{section}/attendance'
  */
-export const updateScheduledClassStatus = (args: { section: number | { section_id: number } } | [section: number | { section_id: number } ] | number | { section_id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
-    url: updateScheduledClassStatus.url(args, options),
-    method: 'post',
-})
-
-updateScheduledClassStatus.definition = {
-    methods: ["post"],
-    url: '/instructor/classes/{section}/attendance/class-status',
-} satisfies RouteDefinition<["post"]>
-
-/**
-* @see \App\Http\Controllers\AttendanceController::updateScheduledClassStatus
- * @see app/Http/Controllers/AttendanceController.php:47
- * @route '/instructor/classes/{section}/attendance/class-status'
- */
-updateScheduledClassStatus.url = (args: { section: number | { section_id: number } } | [section: number | { section_id: number } ] | number | { section_id: number }, options?: RouteQueryOptions) => {
+store.url = (
+    args: { section: number | { section_id: number } } | [section: number | { section_id: number }] | number | { section_id: number },
+    options?: RouteQueryOptions,
+) => {
     if (typeof args === 'string' || typeof args === 'number') {
-        args = { section: args }
+        args = { section: args };
     }
 
-            if (typeof args === 'object' && !Array.isArray(args) && 'section_id' in args) {
-            args = { section: args.section_id }
-        }
-    
+    if (typeof args === 'object' && !Array.isArray(args) && 'section_id' in args) {
+        args = { section: args.section_id };
+    }
+
     if (Array.isArray(args)) {
         args = {
-                    section: args[0],
-                }
+            section: args[0],
+        };
     }
 
-    args = applyUrlDefaults(args)
+    args = applyUrlDefaults(args);
 
     const parsedArgs = {
-                        section: typeof args.section === 'object'
-                ? args.section.section_id
-                : args.section,
-                }
+        section: typeof args.section === 'object' ? args.section.section_id : args.section,
+    };
 
-    return updateScheduledClassStatus.definition.url
-            .replace('{section}', parsedArgs.section.toString())
-            .replace(/\/+$/, '') + queryParams(options)
-}
+    return store.definition.url.replace('{section}', parsedArgs.section.toString()).replace(/\/+$/, '') + queryParams(options);
+};
 
 /**
-* @see \App\Http\Controllers\AttendanceController::updateScheduledClassStatus
- * @see app/Http/Controllers/AttendanceController.php:47
- * @route '/instructor/classes/{section}/attendance/class-status'
+ * @see \App\Http\Controllers\AttendanceController::store
+ * @see app/Http/Controllers/AttendanceController.php:58
+ * @route '/instructor/classes/{section}/attendance'
  */
-updateScheduledClassStatus.post = (args: { section: number | { section_id: number } } | [section: number | { section_id: number } ] | number | { section_id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
-    url: updateScheduledClassStatus.url(args, options),
+store.post = (
+    args: { section: number | { section_id: number } } | [section: number | { section_id: number }] | number | { section_id: number },
+    options?: RouteQueryOptions,
+): RouteDefinition<'post'> => ({
+    url: store.url(args, options),
     method: 'post',
-})
-const AttendanceController = { index, markScheduledStudent, updateScheduledClassStatus }
+});
+const AttendanceController = { index, create, store };
 
-export default AttendanceController
+export default AttendanceController;

@@ -1,9 +1,11 @@
+import { EmptyTableState } from '@/components/empty-table-state';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import type { ForumTopic, Section } from '@/types';
-import { Link, router } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { Copy, MessageSquareText, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useConfirmAction } from '../context/confirm-action-context';
 import { CopyClassworkDialog } from './copy-classwork-dialog';
 
 interface ForumListProps {
@@ -42,6 +44,8 @@ export function ForumList({ forumTopics, sections, section }: ForumListProps) {
     const [copyTopic, setCopyTopic] = useState<ForumTopic | null>(null);
     const baseHref = `/instructor/classes/${section.section_id}/forum`;
 
+    const { setConfirmActionContent } = useConfirmAction();
+
     const groupedTopics = useMemo(() => {
         return forumTopics.reduce<Record<string, ForumTopic[]>>((groups, forumTopic) => {
             const termName = forumTopic.term ?? 'Preliminaries';
@@ -52,43 +56,41 @@ export function ForumList({ forumTopics, sections, section }: ForumListProps) {
     }, [forumTopics]);
 
     function deleteTopic(forumTopic: ForumTopic) {
-        if (!window.confirm(`Delete "${forumTopic.title}"?`)) {
-            return;
-        }
-
-        router.delete(route('forum-topics.destroy', forumTopic.forum_topic_id), {
-            preserveScroll: true,
+        setConfirmActionContent({
+            url: { url: route('forum-topics.destroy', forumTopic.forum_topic_id), method: 'delete' },
+            action: 'Delete',
+            message: `Delete "${forumTopic.title}"?`,
         });
     }
 
     return (
-        <div className="relative min-h-[640px] rounded-sm bg-white/70 pb-24 shadow-sm">
+        <div className="relative min-h-[640px] rounded-sm bg-white/70 dark:bg-neutral-900/70 pb-24 shadow-sm">
             {forumTopics.length === 0 ? (
-                <div className="border-b border-slate-100 bg-white px-10 py-14 text-sm text-slate-500">Empty Record...</div>
+                <EmptyTableState message="No forum topics found." />
             ) : (
                 <div className="space-y-8 px-4 py-6 md:px-10">
                     {Object.entries(groupedTopics).map(([termName, termTopics]) => (
                         <section key={termName}>
-                            <div className="mb-3 bg-slate-100 px-4 py-3 text-center text-lg font-semibold text-slate-900">{termName}</div>
+                            <div className="mb-3 bg-slate-100 dark:bg-neutral-800 px-4 py-3 text-center text-lg font-semibold text-slate-900 dark:text-neutral-100">{termName}</div>
                             <div className="space-y-4">
                                 {termTopics.map((forumTopic) => (
                                     <article
                                         key={forumTopic.forum_topic_id}
-                                        className="flex flex-col gap-4 bg-white p-4 shadow-sm md:flex-row md:items-center"
+                                        className="flex flex-col gap-4 bg-white dark:bg-neutral-950 p-4 shadow-sm md:flex-row md:items-center"
                                     >
-                                        <div className="flex h-28 w-36 shrink-0 items-center justify-center rounded-sm bg-slate-100">
-                                            <div className="rounded-sm bg-white px-5 py-4 text-center shadow-sm">
-                                                <MessageSquareText className="mx-auto size-8 text-slate-400" />
-                                                <div className="mt-1 text-[11px] font-bold uppercase text-slate-500">Forum</div>
+                                        <div className="flex h-28 w-36 shrink-0 items-center justify-center rounded-sm bg-slate-100 dark:bg-neutral-900">
+                                            <div className="rounded-sm bg-white dark:bg-neutral-950 px-5 py-4 text-center shadow-sm dark:shadow-neutral-900">
+                                                <MessageSquareText className="mx-auto size-8 text-slate-400 dark:text-neutral-500" />
+                                                <div className="mt-1 text-[11px] font-bold text-slate-500 dark:text-neutral-400 uppercase">Forum</div>
                                             </div>
                                         </div>
 
                                         <div className="min-w-0 flex-1">
-                                            <p className="text-sm font-bold text-slate-900">Topic {forumTopic.topic_no}</p>
-                                            <h3 className="mt-1 text-base font-medium text-slate-800">{forumTopic.title}</h3>
-                                            <p className="mt-1 line-clamp-2 text-sm text-slate-500">{forumSummary(forumTopic)}</p>
+                                            <p className="text-sm font-bold text-slate-900 dark:text-neutral-300">Topic {forumTopic.topic_no}</p>
+                                            <h3 className="mt-1 text-base font-medium text-slate-800 dark:text-neutral-200">{forumTopic.title}</h3>
+                                            <p className="mt-1 line-clamp-2 text-sm text-slate-500 dark:text-neutral-400">{forumSummary(forumTopic)}</p>
                                             <div className="mt-3 flex flex-wrap items-center gap-2">
-                                                <span className="text-sm text-slate-500">Closes: {formatDate(forumTopic.closes_at)}</span>
+                                                <span className="text-sm text-slate-500 dark:text-neutral-400">Closes: {formatDate(forumTopic.closes_at)}</span>
                                                 <Badge className="border-transparent bg-[#00443f] text-white hover:bg-[#00443f]">
                                                     {statusLabel(forumTopic.status)}
                                                 </Badge>
@@ -100,7 +102,9 @@ export function ForumList({ forumTopics, sections, section }: ForumListProps) {
                                                 type="button"
                                                 title="Copy forum topic"
                                                 onClick={() => setCopyTopic(forumTopic)}
-                                                className={cn('bg-blue hover:bg-blue/90 flex size-8 items-center justify-center rounded-full text-white shadow-sm')}
+                                                className={cn(
+                                                    'bg-blue hover:bg-blue/90 flex size-8 items-center justify-center rounded-full text-white shadow-sm',
+                                                )}
                                             >
                                                 <Copy className="size-4" />
                                             </button>

@@ -50,8 +50,8 @@ class Quiz extends Model
             'total_points' => 'decimal:2',
             'randomize_questions' => 'boolean',
             'show_results_immediately' => 'boolean',
-            'opens_at' => 'string',
-            'closes_at' => 'string',
+            'opens_at' => 'datetime',
+            'closes_at' => 'datetime',
         ];
     }
 
@@ -69,4 +69,10 @@ class Quiz extends Model
     {
         return $this->hasMany(QuizQuestion::class, 'quiz_id', 'quiz_id')->orderBy('sort_order');
     }
+
+    public function responses(): HasMany
+    {
+        return $this->hasMany(Response::class, 'quiz_id', 'quiz_id');
+    }
 }
+

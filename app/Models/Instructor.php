@@ -4,19 +4,21 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Laravel\Scout\Attributes\SearchUsingFullText;
+use Laravel\Scout\Searchable;
 
 class Instructor extends Model
 {
     /** @use HasFactory<\Database\Factories\InstructorModelFactory> */
-    use HasFactory, SoftDeletes;
+    use HasFactory, Searchable, SoftDeletes;
 
     protected $table = 'instructors';
     protected $primaryKey = 'instructor_id';
 
     protected $fillable = [
-        'instructor_id',
         'first_name',
         'last_name',
         'email',
@@ -33,29 +35,36 @@ class Instructor extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
-    /**
-     * Subjects handled by the teacher
-     */
-    // public function subjects()
-    // {
-    //     return $this->belongsToMany(
-    //         SubjectModel::class,
-    //         'subject_teacher',
-    //         'teacher_model_id',
-    //         'subject_model_id'
-    //     )
-    //     ->withPivot('section_model_id')
-    //     ->withTimestamps();
-    // }
 
-    public function branch()
+
+    public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class, 'branch_id');
     }
 
-    public function department()
+    public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class, 'department_id');
+    }
+
+    public function toSearchableArray(): array
+    {
+        return [
+            'instructor_id' => $this->instructor_id,
+            'first_name' => $this->first_name,
+            'last_name' => $this->last_name,
+            'email' => $this->email,
+            'branches.name' => null,
+            'departments.name' => null,
+        ];
+    }
+
+    public function newScoutQuery($builder)
+    {
+        return $this->newQuery()
+            ->select('instructors.*')
+            ->leftJoin('branches', 'instructors.branch_id', '=', 'branches.branch_id')
+            ->leftJoin('departments', 'instructors.department_id', '=', 'departments.department_id');
     }
 
     /**
@@ -69,9 +78,9 @@ class Instructor extends Model
     /**
      * Sections handled by the teacher
      */
-    public function sections()
+    public function sections(): HasMany
     {
-        return $this->hasMany(SectionModel::class, 'id');
+        return $this->hasMany(Section::class, 'instructor_id', 'instructor_id');
     }
 
     /**

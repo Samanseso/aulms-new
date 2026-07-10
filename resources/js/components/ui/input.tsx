@@ -21,6 +21,8 @@ export function Input({
   onChange,
   onSuffixClick,
   onEndIconClick,
+  readOnly,
+  disabled,
   ...props
 }: InputProps) {
   const hasLeftAdornment = Boolean(startIcon || prefix);
@@ -32,6 +34,7 @@ export function Input({
         "flex items-center gap-1 w-full rounded-md bg-transparent",
         "border border-input px-3 py-1.5 h-9",
         "focus-within:ring-blue/70 focus-within:ring-1",
+        (readOnly || disabled) && "bg-gray-100 dark:bg-neutral-800",
         className
       )}
     >
@@ -58,6 +61,8 @@ export function Input({
       <input
         type={type}
         data-slot="input"
+        readOnly={readOnly}
+        disabled={disabled}
         className={cn(
           "w-full bg-transparent outline-none text-base md:text-sm",
           "placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",

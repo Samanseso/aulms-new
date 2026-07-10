@@ -4,10 +4,10 @@ use App\Http\Controllers\ActivityController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'role:instructor'])->group(function () {
-    Route::get('/instructor/classes/{section}/written-works', [ActivityController::class, 'index'])->name('instructor.classes.written-works');
-    Route::get('/instructor/classes/{section}/written-works/create', [ActivityController::class, 'create'])->name('instructor.classes.written-works.create');
-    Route::get('/instructor/classes/{section}/written-works/{activity}', [ActivityController::class, 'show'])->name('instructor.classes.written-works.show');
-    Route::get('/instructor/classes/{section}/written-works/{activity}/edit', [ActivityController::class, 'edit'])->name('instructor.classes.written-works.edit');
+    Route::get('/instructor/classes/{section}/activity', [ActivityController::class, 'index'])->name('instructor.classes.activity');
+    Route::get('/instructor/classes/{section}/activity/create', [ActivityController::class, 'create'])->name('instructor.classes.activity.create');
+    Route::get('/instructor/classes/{section}/activity/{activity}', [ActivityController::class, 'show'])->name('instructor.classes.activity.show');
+    Route::get('/instructor/classes/{section}/activity/{activity}/edit', [ActivityController::class, 'edit'])->name('instructor.classes.activity.edit');
     Route::post('/activities', [ActivityController::class, 'store'])->name('activities.store');
     Route::patch('/activities/{activity}', [ActivityController::class, 'update'])->name('activities.update');
     Route::delete('/activities/{activity}', [ActivityController::class, 'destroy'])->name('activities.destroy');

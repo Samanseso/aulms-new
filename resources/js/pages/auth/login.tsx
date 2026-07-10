@@ -1,14 +1,16 @@
 import { Form, Head } from '@inertiajs/react';
-import { LoaderCircle } from 'lucide-react';
+import { useState } from 'react';
 
+import { store } from '@/actions/App/Http/Controllers/Auth/AuthenticatedSessionController';
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import AuthLayout from '@/layouts/auth-layout';
-import { store } from '@/actions/App/Http/Controllers/Auth/AuthenticatedSessionController';
+import { Eye, EyeOff } from 'lucide-react';
 
 interface LoginProps {
     status?: string;
@@ -16,6 +18,8 @@ interface LoginProps {
 }
 
 export default function Login({ status, canResetPassword }: LoginProps) {
+    const [showPassword, setShowPassword] = useState(false);
+
     return (
         <AuthLayout title="Log in to your account" description="Enter your email and password below to log in">
             <Head title="Log in" />
@@ -23,7 +27,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
             <Form {...store()} className="flex flex-col gap-6" onError={(error) => console.log(error)}>
                 {({ processing, errors }) => (
                     <>
-                        <div className="grid gap-6">
+                        <div className="grid gap-5">
                             <div className="grid gap-2">
                                 <Label htmlFor="email">Email address</Label>
                                 <Input
@@ -50,25 +54,31 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                 </div>
                                 <Input
                                     id="password"
-                                    type="password"
+                                    type={showPassword ? 'text' : 'password'}
                                     name="password"
                                     required
                                     tabIndex={2}
                                     autoComplete="current-password"
                                     placeholder="Password"
+                                    endIcon={showPassword ? <Eye className="size-4 cursor-pointer" /> : <EyeOff className="size-4 cursor-pointer" />}
+                                    onEndIconClick={() => setShowPassword((prev) => !prev)}
                                 />
                                 <InputError message={errors.password} />
                             </div>
 
                             <div className="flex items-center space-x-3">
-                                <Checkbox id="remember" name="remember" tabIndex={3} />
+                                <Checkbox id="remember" name="remember" value="1" tabIndex={3} />
                                 <Label htmlFor="remember">Remember me</Label>
                             </div>
 
-                            <Button type="submit" className="mt-4 w-full" tabIndex={4} disabled={processing}>
-                                {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                                Log in
-                            </Button>
+                            <div className="grid gap-3">
+                                <Button type="submit" className="mt-4 w-full" tabIndex={4} disabled={processing}>
+                                    {processing && <Spinner />}
+                                    Log in
+                                </Button>
+                                {/* <GoogleSignInButton /> */}
+                                <InputError message={errors.google} className="text-center" />
+                            </div>
                         </div>
 
                         <div className="text-muted-foreground text-center text-sm">

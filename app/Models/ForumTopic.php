@@ -28,6 +28,7 @@ class ForumTopic extends Model
         'posted_at',
         'closes_at',
         'status',
+        'is_pinned',
     ];
 
     protected function casts(): array
@@ -39,6 +40,7 @@ class ForumTopic extends Model
             'topic_no' => 'integer',
             'posted_at' => 'datetime',
             'closes_at' => 'datetime',
+            'is_pinned' => 'boolean',
         ];
     }
 

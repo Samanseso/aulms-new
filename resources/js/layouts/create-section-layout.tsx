@@ -1,6 +1,6 @@
+import CreateSectionStepper from '@/components/create-section-stepper';
 import { usePage } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
-import CreateSectionStepper from '@/components/create-section-stepper';
 
 export default function CreateSectionLayout({ children }: PropsWithChildren) {
     const { props } = usePage<{ step: number }>();
@@ -11,7 +11,7 @@ export default function CreateSectionLayout({ children }: PropsWithChildren) {
     }
 
     return (
-        <div className="mx-4 my-4 bg-white shadow rounded-lg">
+        <div className="mx-4 my-4 rounded-lg bg-white shadow">
             <CreateSectionStepper step={props.step} />
             <div className="p-6">{children}</div>
         </div>

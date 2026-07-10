@@ -1,6 +1,6 @@
-import posts from './posts'
+import posts from './posts';
 const forum = {
     posts: Object.assign(posts, posts),
-}
+};
 
-export default forum
+export default forum;

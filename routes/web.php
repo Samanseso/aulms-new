@@ -11,9 +11,14 @@ Route::middleware(['auth'])->get('/my-classes', [HomeController::class, 'index']
 Route::middleware(['auth', 'role:instructor'])->get('/instructor/my-classes', [HomeController::class, 'index'])->name('instructor.my-classes');
 
 Route::middleware(['auth', 'role:administrator'])->group(function () {
-    Route::get('dashboard', function () {
-        return Inertia::render('dashboard');
-    })->name('dashboard');
+    Route::get('dashboard', [HomeController::class, 'index'])->name('dashboard');
+    Route::get('/api/admin/dashboard', [HomeController::class, 'adminDashboard'])->name('api.admin.dashboard');
+    Route::post('/api/admin/failed-jobs/{id}/retry', [HomeController::class, 'retryFailedJob'])->name('api.admin.failed-jobs.retry');
+    Route::post('/api/admin/set-active-school-year', [HomeController::class, 'setActiveSchoolYear'])->name('api.admin.set-active-school-year');
+});
+
+Route::middleware(['auth', 'role:instructor'])->group(function () {
+    Route::get('/instructor/dashboard', [HomeController::class, 'instructorDashboard'])->name('instructor.dashboard');
 });
 
 require __DIR__.'/settings.php';
@@ -45,3 +50,6 @@ require __DIR__.'/class-resource.php';
 require __DIR__.'/instructor-class-workflow.php';
 require __DIR__.'/instructor-class-tabs.php';
 require __DIR__.'/student-lms.php';
+require __DIR__.'/notifications.php';
+require __DIR__.'/export.php';
+require __DIR__.'/audit.php';

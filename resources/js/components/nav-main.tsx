@@ -1,16 +1,15 @@
-import { InstructorSectionSidebar } from '@/components/instructor/instructor-section-sidebar';
-import { SidebarGroup, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
+import { SidebarGroup, SidebarGroupLabel, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { useActiveUrl } from '@/hooks/use-active-url';
 import { cn } from '@/lib/utils';
-import { Section, SharedData, User } from '@/types';
+import { Section, User } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
 import {
+    Bell,
     BookMarked,
     BookText,
     Calendar,
     GraduationCap,
     IdCard,
-    KeyRound,
     LayoutGrid,
     LayoutPanelLeft,
     Logs,
@@ -27,41 +26,37 @@ export function NavMain() {
     const [hovering, setHovering] = useState<boolean | null>(sessionStorage.getItem('hovering-sidebar') ? true : null);
     const currentUrl = typeof window !== 'undefined' ? window.location.pathname : '';
     const { urlIsActive } = useActiveUrl();
-    const { auth, instructor_sections, student_sections } = usePage<{
+    const { auth, instructor_sections, student_sections, notifications } = usePage<{
         auth: { user: User };
         instructor_sections: Section[];
         student_sections: Section[];
+        notifications?: { unread_count?: number };
     }>().props;
     const role = String(auth?.user?.role || '').toLowerCase();
     const isAdmin = role === 'admin' || role === 'administrator';
     const isInstructor = role === 'instructor';
     const isStudent = role === 'student';
 
+    const firstSection = instructor_sections && instructor_sections.length > 0 ? instructor_sections[0] : null;
+
     const platformItems = isStudent
         ? [
               { label: 'My Classes', href: '/lms/my-classes', icon: LayoutGrid },
               { label: 'Grades', href: '/lms/grades', icon: GraduationCap },
-              { label: 'Profile', href: '/settings/profile', icon: Settings },
-              { label: 'Password', href: '/settings/password', icon: KeyRound },
+              { label: 'Notifications', href: '/lms/notifications', icon: Bell, badge: notifications?.unread_count ?? 0 },
+              { label: 'Settings', href: '/settings/profile', icon: Settings },
           ]
         : isInstructor
           ? [
                 { label: 'My Classes', href: '/my-classes', icon: LayoutGrid },
-                // { label: 'Profile', href: '/settings/profile', icon: Settings },
-                // { label: 'Password', href: '/settings/password', icon: KeyRound },
+                { label: 'Settings', href: '/settings/profile', icon: Settings },
             ]
           : [
                 { label: 'Dashboard', href: '/dashboard', icon: LayoutGrid },
-                { label: 'Profile', href: '/settings/profile', icon: Settings },
-                { label: 'Password', href: '/settings/password', icon: KeyRound },
+                { label: 'Settings', href: '/settings/profile', icon: Settings },
             ];
 
-    const instructorItems = isInstructor
-        ? [
-              //   { label: 'Teaching Hub', href: '/instructor/my-classes', icon: BookOpenText },
-              { label: 'Rubrics', href: '/instructor/rubrics', icon: ShieldCheck },
-          ]
-        : [];
+    const instructorItems = isInstructor ? [{ label: 'Rubrics', href: '/instructor/rubrics', icon: ShieldCheck }] : [];
 
     const adminUserItems = isAdmin
         ? [
@@ -84,12 +79,11 @@ export function NavMain() {
               { label: 'Course', href: '/academic/course', icon: GraduationCap },
               { label: 'Department', href: '/utility/department', icon: LayoutPanelLeft },
               { label: 'Branch', href: '/utility/branch', icon: University },
-              { label: 'LMS Dashboard', href: '/admin/lms/dashboard', icon: ShieldCheck },
               { label: 'System Logs', href: '/utility/system-logs', icon: Logs },
           ]
-          : [];
+        : [];
 
-    const classSections = isStudent ? student_sections ?? [] : isInstructor ? instructor_sections ?? [] : [];
+    const classSections = isStudent ? (student_sections ?? []) : isInstructor ? (instructor_sections ?? []) : [];
     const classBaseHref = isStudent ? '/lms/classes' : '/instructor/classes';
 
     return (
@@ -122,6 +116,7 @@ export function NavMain() {
                                 <span>{item.label}</span>
                             </Link>
                         </SidebarMenuButton>
+                        {'badge' in item && typeof item.badge === 'number' && item.badge > 0 && <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>}
                     </SidebarMenuItem>
                 ))}
             </SidebarMenu>
@@ -130,20 +125,22 @@ export function NavMain() {
                 <>
                     <SidebarGroupLabel>Classes</SidebarGroupLabel>
                     <SidebarMenu>
-                        {[...classSections].sort((a, b) => a.section_id - b.section_id).map((section) => (
-                            <SidebarMenuItem key={section.section_id}>
-                                <SidebarMenuButton
-                                    asChild
-                                    isActive={currentUrl.includes(`${classBaseHref}/${section.section_id}`)}
-                                    tooltip={{ children: section.code }}
-                                >
-                                    <Link href={`${classBaseHref}/${section.section_id}/lessons`} prefetch>
-                                        <BookText />
-                                        <span>{section.code}</span>
-                                    </Link>
-                                </SidebarMenuButton>
-                            </SidebarMenuItem>
-                        ))}
+                        {[...classSections]
+                            .sort((a, b) => a.section_id - b.section_id)
+                            .map((section) => (
+                                <SidebarMenuItem key={section.section_id}>
+                                    <SidebarMenuButton
+                                        asChild
+                                        isActive={currentUrl.includes(`${classBaseHref}/${section.section_id}`)}
+                                        tooltip={{ children: section.code }}
+                                    >
+                                        <Link href={`${classBaseHref}/${section.section_id}/lessons`} prefetch>
+                                            <BookText />
+                                            <span>{section.code}</span>
+                                        </Link>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            ))}
                     </SidebarMenu>
                 </>
             )}

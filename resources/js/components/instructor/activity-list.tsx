@@ -1,13 +1,7 @@
-import { Badge } from '@/components/ui/badge';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
+import { EmptyTableState } from '@/components/empty-table-state';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 import StatusTag from '@/components/status-tag';
 import { CopyClassworkDialog } from './copy-classwork-dialog';
@@ -16,20 +10,11 @@ import type { Activity, Section } from '@/types';
 
 import { Link, router } from '@inertiajs/react';
 
-import {
-    Calendar,
-    CalendarCheck,
-    CalendarClock,
-    Copy,
-    Pencil,
-    Plus,
-    Search,
-    Trash2,
-} from 'lucide-react';
+import { Calendar, CalendarCheck, CalendarClock, Copy, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 
+import { destroy } from '@/routes/activities';
 import { useMemo, useState } from 'react';
 import { useConfirmAction } from '../context/confirm-action-context';
-import { destroy } from '@/routes/activities';
 
 interface ActivityListProps {
     activities: Activity[];
@@ -65,7 +50,7 @@ export function ActivityList({ activities, sections, section }: ActivityListProp
     const [termFilter, setTermFilter] = useState('all');
     const [statusFilter, setStatusFilter] = useState('all');
 
-    const baseHref = `/instructor/classes/${section.section_id}/written-works`;
+    const baseHref = `/instructor/classes/${section.section_id}/activity`;
 
     const { setConfirmActionContent } = useConfirmAction();
 
@@ -96,8 +81,7 @@ export function ActivityList({ activities, sections, section }: ActivityListProp
     }, [activities, search, termFilter, statusFilter]);
 
     return (
-        <div className="relative min-h-[640px] p-5 pb-24">
-
+        <div className="">
             {/* ── HEADER (same as PerformanceTaskList) ── */}
             <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div className="flex gap-2">
@@ -116,7 +100,9 @@ export function ActivityList({ activities, sections, section }: ActivityListProp
                         <SelectContent>
                             <SelectItem value="all">All terms</SelectItem>
                             {terms.map((term) => (
-                                <SelectItem key={term} value={term}>{term}</SelectItem>
+                                <SelectItem key={term} value={term}>
+                                    {term}
+                                </SelectItem>
                             ))}
                         </SelectContent>
                     </Select>
@@ -143,11 +129,8 @@ export function ActivityList({ activities, sections, section }: ActivityListProp
 
             {/* ── EMPTY STATE ── */}
             {filteredActivities.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white py-20 text-slate-400">
-                    <p className="text-sm">No activities found.</p>
-                </div>
+                <EmptyTableState message="No activities found." />
             ) : (
-
                 /* ── GRID (same as PerformanceTaskList) ── */
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {filteredActivities.map((activity) => (
@@ -155,7 +138,7 @@ export function ActivityList({ activities, sections, section }: ActivityListProp
                             key={activity.activity_id}
                             onClick={(e) => {
                                 const el = e.target as HTMLElement;
-                                if (el.closest("[data-stop-click]")) return;
+                                if (el.closest('[data-stop-click]')) return;
                                 router.visit(`${baseHref}/${activity.activity_id}`);
                             }}
                             className="flex cursor-pointer flex-col rounded-lg bg-slate-100 shadow-sm"
@@ -171,7 +154,7 @@ export function ActivityList({ activities, sections, section }: ActivityListProp
 
                                     <Link
                                         href={`${baseHref}/${activity.activity_id}`}
-                                        className="block truncate font-semibold text-slate-800 hover:text-blue"
+                                        className="hover:text-blue line-clamp-2 min-h-10 text-lg font-semibold text-slate-800 dark:text-neutral-200"
                                     >
                                         {activity.title}
                                     </Link>
@@ -181,7 +164,7 @@ export function ActivityList({ activities, sections, section }: ActivityListProp
                             </div>
 
                             {/* BODY */}
-                            <div className="flex flex-col gap-2 px-5 py-6 text-xs text-slate-500">
+                            <div className="flex flex-col gap-2 px-5 py-3 text-xs text-slate-500">
                                 <div className="flex items-center gap-2">
                                     <CalendarCheck className="size-3.5 text-slate-400" />
                                     <span className="w-14 text-slate-400">Created</span>
@@ -203,19 +186,11 @@ export function ActivityList({ activities, sections, section }: ActivityListProp
 
                             {/* ACTIONS */}
                             <div className="mt-auto flex items-center justify-end gap-2 border-t border-slate-300 px-5 py-3">
-                                <Button
-                                    data-stop-click
-                                    size="icon"
-                                    onClick={() => setCopyActivity(activity)}
-                                >
+                                <Button data-stop-click size="icon" tooltip="Copy activity" onClick={() => setCopyActivity(activity)}>
                                     <Copy className="size-4" />
                                 </Button>
 
-                                <Button
-                                    data-stop-click
-                                    size="icon"
-                                    className="bg-yellow-500"
-                                >
+                                <Button data-stop-click size="icon" tooltip="Edit activity" className="bg-yellow-500">
                                     <Link href={`${baseHref}/${activity.activity_id}/edit`}>
                                         <Pencil className="size-4" />
                                     </Link>
@@ -224,13 +199,14 @@ export function ActivityList({ activities, sections, section }: ActivityListProp
                                 <Button
                                     data-stop-click
                                     size="icon"
+                                    tooltip="Delete activity"
                                     className="bg-rose-500"
                                     onClick={() => {
                                         setConfirmActionContent({
                                             url: destroy(activity.activity_id),
-                                            message: "Are you sure you want to delete " + activity.title,
-                                            action: "Delete",
-                                        })
+                                            message: 'Are you sure you want to delete ' + activity.title,
+                                            action: 'Delete',
+                                        });
                                     }}
                                 >
                                     <Trash2 className="size-4" />

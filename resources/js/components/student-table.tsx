@@ -1,41 +1,24 @@
-import { Checkbox } from './ui/checkbox';
-import { Button } from './ui/button';
-import { EllipsisVertical, PenBox, Trash } from 'lucide-react';
-import { SetStateAction, useState } from 'react';
+import { cn } from '@/lib/utils';
+import { destroy } from '@/routes/user';
+import { Student } from '@/types';
+import { Link } from '@inertiajs/react';
 import { CheckedState } from '@radix-ui/react-checkbox';
-import { Branch, Course, Student } from '@/types';
-import {
-    DropdownMenu,
-    DropdownMenuTrigger,
-    DropdownMenuContent,
-    DropdownMenuSeparator,
-    DropdownMenuItem,
-} from './ui/dropdown-menu';
+import { EllipsisVertical, PenBox, Trash } from 'lucide-react';
+import { SetStateAction } from 'react';
 import { useConfirmAction } from './context/confirm-action-context';
 import StatusTag from './status-tag';
-import { destroy } from '@/routes/user';
-import CreateStudentModal from './create-student';
-import { cn } from '@/lib/utils';
+import { Button } from './ui/button';
+import { Checkbox } from './ui/checkbox';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 
 interface StudentTableProps {
     students: Student[];
-    branches: Branch[];
-    courses: Course[];
     columns: string[];
     selectedData: number[];
     setSelectedData: React.Dispatch<SetStateAction<number[]>>;
 }
 
-export function StudentTable({
-    students,
-    branches,
-    courses,
-    columns,
-    selectedData,
-    setSelectedData,
-}: StudentTableProps) {
-    const [openCreateModal, setOpenCreateModal] = useState(false);
-    const [editStudent, setEditStudent] = useState<Student | undefined>(undefined);
+export function StudentTable({ students, columns, selectedData, setSelectedData }: StudentTableProps) {
     const { confirmActionContentCreateModal } = useConfirmAction();
 
     const updateSelectedData = (userId: number) => {
@@ -55,32 +38,20 @@ export function StudentTable({
     };
 
     return (
-        <div className="table-fixed w-full h-full max-h-[calc(100vh-270px)] overflow-auto [&::-webkit-scrollbar]:w-0 border-b">
-            {openCreateModal && (
-                <CreateStudentModal
-                    setOpen={setOpenCreateModal}
-                    branches={branches}
-                    courses={courses}
-                    student={editStudent}
-                    editMode={true}
-                />
-            )}
+        <div className="h-full max-h-[calc(100vh-275px)] w-full table-fixed overflow-auto border-b [&::-webkit-scrollbar]:w-0">
             <table className="w-full">
                 <thead>
                     <tr className="border-t">
-                        <th className="rounded-l-md ps-7 pe-2 h-8">
+                        <th className="ps-7 pe-2">
                             <Checkbox
-                                className="size-5 mt-1.25 cursor-pointer"
-                                checked={selectedData.length === students.length}
+                                className="mt-1.5 size-5"
+                                checked={students.length > 0 && selectedData.length === students.length}
                                 onCheckedChange={selectAllData}
                             />
                         </th>
 
                         {columns.map((col) => (
-                            <th
-                                key={col}
-                                className="px-4 py-2 text-left text-xs text-gray-500 font-semibold uppercase whitespace-nowrap"
-                            >
+                            <th key={col} className="px-4 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-500 uppercase dark:text-neutral-400">
                                 {col}
                             </th>
                         ))}
@@ -93,56 +64,43 @@ export function StudentTable({
                     {students.map((student, idx) => (
                         <tr
                             key={student.student_id}
-                            className={cn(
-                                'cursor-pointer border-t border-gray-300',
-                                idx % 2 === 0 ? 'bg-stone-100' : '',
-                                'hover:bg-blue-100',
-                            )}
+                            className={cn('border-t border-gray-300 dark:border-neutral-700', idx % 2 === 0 ? 'bg-stone-100 dark:bg-neutral-800/50' : '', 'hover:bg-blue-100 dark:hover:bg-neutral-800')}
                         >
                             <td className="ps-7 pe-2">
                                 <div className="flex justify-center">
                                     <Checkbox
-                                        className="size-5 bg-white"
+                                        className="size-5 bg-white dark:bg-neutral-700"
                                         checked={selectedData.includes(student.user_id)}
                                         onCheckedChange={() => updateSelectedData(student.user_id)}
                                     />
                                 </div>
                             </td>
 
-                            <td className="px-4 py-2 text-sm">{student.student_id}</td>
+                            {/* <td className="px-4 py-4 text-sm">{student.student_id}</td> */}
+                            <td className="px-4 py-4 text-sm">{student.student_number}</td>
 
-                            <td className="px-4 py-2 text-sm">
-                                <span className="font-bold">
+                            <td className="px-4 py-4 text-sm">
+                                <span className="font-medium">
                                     {student.first_name} {student.middle_name ?? ''} {student.last_name}
                                 </span>
                                 <br />
-                                <span className="text-xs text-gray-500">{student.email}</span>
+                                <span className="text-xs text-gray-500 dark:text-neutral-400">{student.email}</span>
                             </td>
 
-                            <td className="px-4 py-2 text-sm">{student.student_number}</td>
+                            <td className="px-4 py-4 text-sm">Year {student.year_level}</td>
 
-                            <td className="px-4 py-2 text-sm">Year {student.year_level}</td>
+                            <td className="px-4 py-4 text-sm">{student.branch?.name || '-'}</td>
 
-                            <td className="px-4 py-2 text-sm">{student.branch?.name || '-'}</td>
-
-                            <td className="px-4 py-2 text-sm">
-                                {student.course ? (
-                                    <>
-                                        <span className="font-medium">{student.course.code || '-'}</span>
-                                        <br />
-                                        <span className="text-xs text-gray-500">{student.course.name}</span>
-                                    </>
-                                ) : (
-                                    '-'
-                                )}
+                            <td className="px-4 py-4 text-sm">
+                                {student.course ? <span className="font-medium">{student.course.code || '-'}</span> : '-'}
                             </td>
 
-                            <td className="px-4 py-2 text-sm">
+                            <td className="px-4 py-4 text-sm">
                                 <StatusTag text={student.user?.status || 'Unknown'} />
                             </td>
 
-                            <td className="ps-2 pe-7 py-1 text-sm">
-                                <div className="flex items-center lg:justify-center space-x-1">
+                            <td className="py-1 ps-2 pe-7 text-sm">
+                                <div className="flex items-center justify-center">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
                                             <Button size="sm" variant="ghost">
@@ -151,14 +109,11 @@ export function StudentTable({
                                         </DropdownMenuTrigger>
 
                                         <DropdownMenuContent align="end">
-                                            <DropdownMenuItem
-                                                onClick={() => {
-                                                    setOpenCreateModal(true);
-                                                    setEditStudent(student);
-                                                }}
-                                            >
-                                                <PenBox className="size-4 text-blue-500" />
-                                                Edit
+                                            <DropdownMenuItem asChild>
+                                                <Link href={route('student.edit', student.student_id)}>
+                                                    <PenBox className="size-4 text-blue-500" />
+                                                    Edit
+                                                </Link>
                                             </DropdownMenuItem>
 
                                             <DropdownMenuSeparator />

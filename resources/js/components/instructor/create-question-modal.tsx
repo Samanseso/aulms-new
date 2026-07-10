@@ -24,7 +24,7 @@ function TagButton({ label, onRemove }: { label: string; onRemove: () => void })
         <button
             type="button"
             onClick={onRemove}
-            className="inline-flex items-center rounded-sm bg-blue hover:bg-blue/70 px-2 py-1 text-xs font-medium text-white"
+            className="bg-blue hover:bg-blue/70 inline-flex items-center rounded-sm px-2 py-1 text-xs font-medium text-white"
             title={`Remove ${label}`}
         >
             {label}
@@ -121,7 +121,6 @@ export default function CreateQuestionModal({ open, setOpen, quizId, questionNum
 
                 closeModal();
             }}
-
         >
             <DialogContent className="max-h-[90vh] overflow-x-hidden overflow-y-auto bg-white p-0 lg:max-w-3xl">
                 <div className="border-b border-slate-200 px-5 py-4">
@@ -150,7 +149,7 @@ export default function CreateQuestionModal({ open, setOpen, quizId, questionNum
                                 <input key={`answer-${index}`} type="hidden" name="answer_key[]" value={answer} />
                             ))}
 
-                            <div className="space-y-5 px-5 h-[60vh]">
+                            <div className="h-[60vh] space-y-5 px-5">
                                 <div>
                                     <Label className="text-xs font-medium text-slate-500">
                                         Question <span className="text-red">*</span>
@@ -160,7 +159,7 @@ export default function CreateQuestionModal({ open, setOpen, quizId, questionNum
                                         rows={3}
                                         value={questionText}
                                         onChange={(event) => setQuestionText(event.target.value)}
-                                        className="mt-1 w-full rounded-sm border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue focus:ring-1 focus:ring-blue/15"
+                                        className="focus:border-blue focus:ring-blue/15 mt-1 w-full rounded-sm border border-slate-200 px-3 py-2 text-sm outline-none focus:ring-1"
                                     />
                                     <InputError message={errors.question_text} />
                                 </div>
@@ -191,19 +190,15 @@ export default function CreateQuestionModal({ open, setOpen, quizId, questionNum
                                             type="number"
                                             value={points}
                                             onChange={(event) => setPoints(event.target.value)}
-                                            className='mt-1 h-10'
+                                            className="mt-1 h-10"
                                         />
                                         <InputError message={errors.points} />
                                     </div>
 
                                     <div>
                                         <Label className="text-xs text-slate-500">Type</Label>
-                                        <Select
-                                            name="question_type"
-                                            value={questionType}
-                                            onValueChange={(event) => changeQuestionType(event)}
-                                        >
-                                            <SelectTrigger className='mt-1 h-10'>
+                                        <Select name="question_type" value={questionType} onValueChange={(event) => changeQuestionType(event)}>
+                                            <SelectTrigger className="mt-1 h-10">
                                                 <SelectValue placeholder="Select question type" />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -220,7 +215,7 @@ export default function CreateQuestionModal({ open, setOpen, quizId, questionNum
 
                                 {questionType === 'multiple_choice' && (
                                     <>
-                                        <div className="grid grid-cols-2 gap-y-3 gap-x-6">
+                                        <div className="grid grid-cols-2 gap-x-6 gap-y-3">
                                             {options.map((option, index) => (
                                                 <div key={index} className="flex items-center gap-2">
                                                     <span className="w-5 text-xs text-slate-400">{OPTION_LABELS[index]}</span>
@@ -228,7 +223,9 @@ export default function CreateQuestionModal({ open, setOpen, quizId, questionNum
                                                         value={option}
                                                         onChange={(event) =>
                                                             setOptions((current) =>
-                                                                current.map((value, optionIndex) => (optionIndex === index ? event.target.value : value)),
+                                                                current.map((value, optionIndex) =>
+                                                                    optionIndex === index ? event.target.value : value,
+                                                                ),
                                                             )
                                                         }
                                                         className="h-9 flex-1 rounded border px-2 text-sm"
@@ -237,11 +234,8 @@ export default function CreateQuestionModal({ open, setOpen, quizId, questionNum
                                             ))}
                                         </div>
 
-                                        <Select
-                                            value={selectedChoice}
-                                            onValueChange={(event) => setSelectedChoice(event)}
-                                        >
-                                            <SelectTrigger className='mt-1 h-10'>
+                                        <Select value={selectedChoice} onValueChange={(event) => setSelectedChoice(event)}>
+                                            <SelectTrigger className="mt-1 h-10">
                                                 <SelectValue placeholder="Select Answer" />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -256,13 +250,15 @@ export default function CreateQuestionModal({ open, setOpen, quizId, questionNum
                                 )}
 
                                 {questionType === 'identification' && (
-                                    <div className='space-y-1'>
-                                        <div className="flex flex-wrap gap-2 h-10 rounded-md border p-2">
+                                    <div className="space-y-1">
+                                        <div className="flex h-10 flex-wrap gap-2 rounded-md border p-2">
                                             {identificationTags.map((tag, index) => (
                                                 <TagButton
                                                     key={index}
                                                     label={tag}
-                                                    onRemove={() => setIdentificationTags((current) => current.filter((_, tagIndex) => tagIndex !== index))}
+                                                    onRemove={() =>
+                                                        setIdentificationTags((current) => current.filter((_, tagIndex) => tagIndex !== index))
+                                                    }
                                                 />
                                             ))}
 
@@ -274,9 +270,7 @@ export default function CreateQuestionModal({ open, setOpen, quizId, questionNum
                                                 placeholder="Press Enter to add more"
                                             />
                                         </div>
-                                        <p className="text-xs text-slate-500">
-                                            Click the answer to remove it from the list
-                                        </p>
+                                        <p className="text-xs text-slate-500">Click the answer to remove it from the list</p>
                                     </div>
                                 )}
                             </div>

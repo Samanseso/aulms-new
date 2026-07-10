@@ -1,21 +1,15 @@
-import { Badge } from '@/components/ui/badge';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
+import { EmptyTableState } from '@/components/empty-table-state';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { destroy } from '@/routes/performance-tasks';
 import type { PerformanceTask, Section } from '@/types';
 import { Link, router } from '@inertiajs/react';
-import { Calendar, CalendarCheck, CalendarClock, Copy, Eye, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Calendar, CalendarCheck, CalendarClock, Copy, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { CopyPerformanceTaskDialog } from './copy-performance-task-dialog';
+import { useConfirmAction } from '../context/confirm-action-context';
+import StatusTag from '../status-tag';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-import StatusTag from '../status-tag';
-import { useConfirmAction } from '../context/confirm-action-context';
-import { destroy } from '@/routes/performance-tasks';
+import { CopyPerformanceTaskDialog } from './copy-performance-task-dialog';
 
 interface PerformanceTaskListProps {
     performanceTasks: PerformanceTask[];
@@ -29,8 +23,6 @@ function formatDate(value?: string | null) {
     if (Number.isNaN(date.getTime())) return value.slice(0, 10);
     return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 }
-
-
 
 export function PerformanceTaskList({ performanceTasks, sections, section }: PerformanceTaskListProps) {
     const [copyPerformanceTask, setCopyPerformanceTask] = useState<PerformanceTask | null>(null);
@@ -55,11 +47,7 @@ export function PerformanceTaskList({ performanceTasks, sections, section }: Per
 
             const matchesSearch =
                 !needle ||
-                [task.term, task.task_no, task.title, task.status, task.max_points]
-                    .filter(Boolean)
-                    .join(' ')
-                    .toLowerCase()
-                    .includes(needle);
+                [task.term, task.task_no, task.title, task.status, task.max_points].filter(Boolean).join(' ').toLowerCase().includes(needle);
 
             const matchesTerm = termFilter === 'all' || termName === termFilter;
             const matchesStatus = statusFilter === 'all' || statusName === statusFilter;
@@ -68,17 +56,16 @@ export function PerformanceTaskList({ performanceTasks, sections, section }: Per
         });
     }, [performanceTasks, search, termFilter, statusFilter]);
 
-
     return (
-        <div className="relative min-h-[640px] p-5 pb-24">
+        <div className="">
             <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div className='flex gap-2'>
+                <div className="flex gap-2">
                     <Input
-                        startIcon={<Search className='size-4.5' />}
+                        startIcon={<Search className="size-4.5" />}
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Search task..."
-                        className='w-[12rem]'
+                        className="w-[12rem]"
                     />
                     <Select onValueChange={setTermFilter}>
                         <SelectTrigger className="w-[10rem]">
@@ -109,22 +96,15 @@ export function PerformanceTaskList({ performanceTasks, sections, section }: Per
                 </div>
 
                 <Button asChild>
-                    <Link
-                        href={`${baseHref}/create`}
-                        aria-label="Add performance task"
-                    >
+                    <Link href={`${baseHref}/create`} aria-label="Add performance task">
                         <Plus className="size-6" />
                         Add Performance Task
                     </Link>
-
-
                 </Button>
             </div>
 
             {filteredTasks.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white py-20 text-slate-400">
-                    <p className="text-sm">No performance tasks found.</p>
-                </div>
+                <EmptyTableState message="No performance tasks found." />
             ) : (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {filteredTasks.map((task) => (
@@ -132,15 +112,15 @@ export function PerformanceTaskList({ performanceTasks, sections, section }: Per
                             onClick={(e) => {
                                 const el = e.target as HTMLElement;
 
-                                if (el.closest("[data-stop-click]")) return;
+                                if (el.closest('[data-stop-click]')) return;
 
                                 router.visit(`${baseHref}/${task.performance_task_id}`);
                             }}
                             key={task.performance_task_id}
-                            className="flex flex-col rounded-lg  bg-slate-100 shadow-sm cursor-pointer"
+                            className="flex cursor-pointer flex-col rounded-lg bg-slate-100 shadow-sm"
                         >
                             <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-2">
-                                <div className="min-w-0 flex-1 ">
+                                <div className="min-w-0 flex-1">
                                     <div className="mb-1 flex items-center gap-2 text-xs text-slate-400">
                                         <span>{task.term ?? 'Preliminaries'}</span>
                                         <span>·</span>
@@ -149,7 +129,7 @@ export function PerformanceTaskList({ performanceTasks, sections, section }: Per
 
                                     <Link
                                         href={`${baseHref}/${task.performance_task_id}`}
-                                        className="block truncate font-semibold text-slate-800 hover:text-blue"
+                                        className="hover:text-blue line-clamp-2 min-h-10 text-lg font-semibold text-slate-800 dark:text-neutral-200"
                                         title={task.title}
                                     >
                                         {task.title}
@@ -157,47 +137,35 @@ export function PerformanceTaskList({ performanceTasks, sections, section }: Per
                                 </div>
 
                                 <StatusTag text={task.status} />
-
                             </div>
 
-                            <div className="flex flex-col gap-2 px-5 py-6 text-xs text-slate-500">
+                            <div className="flex flex-col gap-2 px-5 py-3 text-xs text-slate-500">
                                 <div className="flex items-center gap-2">
                                     <CalendarCheck className="size-3.5 shrink-0 text-slate-400" />
-                                    <span className="text-slate-400 w-14">Created</span>
+                                    <span className="w-14 text-slate-400">Created</span>
                                     <span>{formatDate(task.created_at)}</span>
                                 </div>
 
                                 <div className="flex items-center gap-2">
                                     <Calendar className="size-3.5 shrink-0 text-slate-400" />
-                                    <span className="text-slate-400 w-14">Release</span>
+                                    <span className="w-14 text-slate-400">Release</span>
                                     <span>{formatDate(task.release_at)}</span>
                                 </div>
 
                                 <div className="flex items-center gap-2">
                                     <CalendarClock className="size-3.5 shrink-0 text-slate-400" />
-                                    <span className="text-slate-400 w-14">Deadline</span>
+                                    <span className="w-14 text-slate-400">Deadline</span>
                                     <span>{formatDate(task.due_at)}</span>
                                 </div>
                             </div>
 
-                            <div className="mt-auto flex items-center justify-end gap-2 border-t border-slate-300    px-5 py-3">
-                                <Button
-                                    data-stop-click
-                                    size="icon"
-                                    className='rounded-full'
-                                    onClick={() => setCopyPerformanceTask(task)}
-                                >
+                            <div className="mt-auto flex items-center justify-end gap-2 border-t border-slate-300 px-5 py-3">
+                                <Button data-stop-click size="icon" tooltip="Copy task" onClick={() => setCopyPerformanceTask(task)}>
                                     <Copy className="size-4" />
                                 </Button>
 
-                                <Button
-                                    data-stop-click
-                                    size="icon"
-                                    className='rounded-full bg-yellow-500'
-                                >
-                                    <Link
-                                        href={`${baseHref}/${task.performance_task_id}/edit`}
-                                    >
+                                <Button data-stop-click size="icon" tooltip="Edit task" className="bg-yellow-500">
+                                    <Link href={`${baseHref}/${task.performance_task_id}/edit`}>
                                         <Pencil className="size-4" />
                                     </Link>
                                 </Button>
@@ -205,12 +173,15 @@ export function PerformanceTaskList({ performanceTasks, sections, section }: Per
                                 <Button
                                     data-stop-click
                                     size="icon"
-                                    className='rounded-full bg-rose-500'
-                                    onClick={() => confirmActionContentCreateModal({
-                                        url: destroy(task.performance_task_id),
-                                        message: "Are you sure you want to delete",
-                                        action: "Delete",
-                                    })}
+                                    tooltip="Delete task"
+                                    variant="destructive"
+                                    onClick={() =>
+                                        confirmActionContentCreateModal({
+                                            url: destroy(task.performance_task_id),
+                                            message: 'Are you sure you want to delete ' + task.title,
+                                            action: 'Delete',
+                                        })
+                                    }
                                 >
                                     <Trash2 className="size-4" />
                                 </Button>

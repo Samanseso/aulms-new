@@ -27,7 +27,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
     const currentPath = window.location.pathname;
 
     return (
-        <div className="px-4 py-6">
+        <div className="m-4 overflow-y-auto rounded-lg bg-white px-4 py-6 shadow dark:bg-neutral-900 dark:shadow-neutral-950/30">
             <Heading title="Settings" description="Manage your profile and account settings" />
 
             <div className="flex flex-col space-y-8 lg:flex-row lg:space-y-0 lg:space-x-12">
@@ -53,7 +53,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
 
                 <Separator className="my-6 md:hidden" />
 
-                <div className="flex-1 md:max-w-2xl">
+                <div className="h-[calc(100vh-242px)] flex-1 overflow-y-auto md:max-w-2xl [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded hover:[&::-webkit-scrollbar-thumb]:bg-gray-300 [&::-webkit-scrollbar-track]:bg-transparent">
                     <section className="max-w-xl space-y-12">{children}</section>
                 </div>
             </div>

@@ -7,10 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Laravel\Scout\Searchable;
 
 class Subject extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, Searchable, SoftDeletes;
 
     protected $table = 'subjects';
     protected $primaryKey = 'subject_id';
@@ -25,6 +26,23 @@ class Subject extends Model
         'units',
         'semester',
     ];
+
+    public function toSearchableArray(): array
+    {
+        return [
+            'name' => $this->name,
+            'code' => $this->code,
+            'courses.name' => null,
+            'courses.code' => null,
+        ];
+    }
+
+    public function newScoutQuery($builder)
+    {
+        return $this->newQuery()
+            ->select('subjects.*')
+            ->leftJoin('courses', 'subjects.course_id', '=', 'courses.course_id');
+    }
 
     /**
      * Subject belongs to a course.

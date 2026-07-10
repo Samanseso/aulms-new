@@ -1,22 +1,10 @@
 import StudentController from '@/actions/App/Http/Controllers/StudentController';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Branch, Course, Student } from '@/types';
 import { Form } from '@inertiajs/react';
 import { SetStateAction, useEffect, useState } from 'react';
@@ -30,31 +18,24 @@ interface CreateStudentModalProps {
     editMode?: boolean;
 }
 
-export default function CreateStudentModal({
-    setOpen,
-    branches,
-    courses,
-    student = undefined,
-    editMode = false,
-}: CreateStudentModalProps) {
-
+export default function CreateStudentModal({ setOpen, branches, courses, student = undefined, editMode = false }: CreateStudentModalProps) {
     const studentData: Student | undefined = editMode
         ? {
-            student_id: student?.student_id || 0,
-            first_name: student?.first_name || '',
-            middle_name: student?.middle_name || '',
-            last_name: student?.last_name || '',
-            email: student?.email || '',
-            student_number: student?.student_number || '',
-            year_level: student?.year_level || 1,
-            user_id: student?.user_id || 0,
-            branch_id: student?.branch_id || 0,
-            course_id: student?.course_id || 0,
-            user: {
-                user_id: student?.user_id || 0,
-                status: student?.user?.status || 'active',
-            },
-        }
+              student_id: student?.student_id || 0,
+              first_name: student?.first_name || '',
+              middle_name: student?.middle_name || '',
+              last_name: student?.last_name || '',
+              email: student?.email || '',
+              student_number: student?.student_number || '',
+              year_level: student?.year_level || 1,
+              user_id: student?.user_id || 0,
+              branch_id: student?.branch_id || 0,
+              course_id: student?.course_id || 0,
+              user: {
+                  user_id: student?.user_id || 0,
+                  status: student?.user?.status || 'active',
+              },
+          }
         : undefined;
 
     const [selectedBranchId, setSelectedBranchId] = useState(studentData?.branch_id ? String(studentData.branch_id) : '');
@@ -62,13 +43,9 @@ export default function CreateStudentModal({
     const [selectedYearLevel, setSelectedYearLevel] = useState(String(studentData?.year_level || 1));
     const [selectedStatus, setSelectedStatus] = useState(studentData?.user?.status || 'active');
 
-    const routeDef = editMode
-        ? StudentController.update(studentData?.student_id || 0)
-        : StudentController.store();
+    const routeDef = editMode ? StudentController.update(studentData?.student_id || 0) : StudentController.store();
 
-    const filteredCourses = selectedBranchId
-        ? courses.filter((course) => course.branch_id === Number(selectedBranchId))
-        : [];
+    const filteredCourses = selectedBranchId ? courses.filter((course) => course.branch_id === Number(selectedBranchId)) : [];
 
     useEffect(() => {
         if (!selectedCourseId) {
@@ -84,13 +61,9 @@ export default function CreateStudentModal({
 
     return (
         <Dialog open={true} onOpenChange={setOpen}>
-            <DialogContent className="bg-white lg:max-w-xl">
-                <DialogTitle>
-                    {editMode ? 'Update' : 'Create'} Student
-                </DialogTitle>
-                <DialogDescription>
-                    Please fill the form to {editMode ? 'update' : 'create'} student account.
-                </DialogDescription>
+            <DialogContent className="bg-card lg:max-w-xl">
+                <DialogTitle>{editMode ? 'Update' : 'Create'} Student</DialogTitle>
+                <DialogDescription>Please fill the form to {editMode ? 'update' : 'create'} student account.</DialogDescription>
 
                 <Form
                     action={routeDef.url}
@@ -102,43 +75,29 @@ export default function CreateStudentModal({
                     {({ processing, errors }) => (
                         <>
                             <div className="mt-5 mb-10 flex flex-col gap-4">
-
                                 {/* hidden user_id for update */}
-                                {editMode && studentData && (
-                                    <input
-                                        type="hidden"
-                                        name="user_id"
-                                        value={studentData.user_id}
-                                    />
-                                )}
+                                {editMode && studentData && <input type="hidden" name="user_id" value={studentData.user_id} />}
 
                                 {/* FIRST NAME */}
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-50 font-bold uppercase text-xs mt-2.5">
+                                    <Label className="mt-2.5 w-50 text-xs font-bold text-gray-500 uppercase">
                                         First Name <span className="text-red">*</span>
                                     </Label>
                                     <div className="w-full">
-                                        <Input
-                                            name="first_name"
-                                            type="text"
-                                            placeholder="e.g. Juan"
-                                            defaultValue={studentData?.first_name}
-                                        />
+                                        <Input name="first_name" type="text" placeholder="e.g. Juan" defaultValue={studentData?.first_name} />
                                         <InputError message={errors.first_name} />
                                     </div>
                                 </div>
 
                                 {/* MIDDLE NAME */}
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-50 font-bold uppercase text-xs mt-2.5">
-                                        Middle Name
-                                    </Label>
+                                    <Label className="mt-2.5 w-50 text-xs font-bold text-gray-500 uppercase">Middle Name</Label>
                                     <div className="w-full">
                                         <Input
                                             name="middle_name"
                                             type="text"
                                             placeholder="e.g. Dela Cruz"
-                                            defaultValue={studentData?.middle_name ?? ""}
+                                            defaultValue={studentData?.middle_name ?? ''}
                                         />
                                         <InputError message={errors.middle_name} />
                                     </div>
@@ -146,23 +105,18 @@ export default function CreateStudentModal({
 
                                 {/* LAST NAME */}
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-50 font-bold uppercase text-xs mt-2.5">
+                                    <Label className="mt-2.5 w-50 text-xs font-bold text-gray-500 uppercase">
                                         Last Name <span className="text-red">*</span>
                                     </Label>
                                     <div className="w-full">
-                                        <Input
-                                            name="last_name"
-                                            type="text"
-                                            placeholder="e.g. Santos"
-                                            defaultValue={studentData?.last_name}
-                                        />
+                                        <Input name="last_name" type="text" placeholder="e.g. Santos" defaultValue={studentData?.last_name} />
                                         <InputError message={errors.last_name} />
                                     </div>
                                 </div>
 
                                 {/* EMAIL */}
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-50 font-bold uppercase text-xs mt-2.5">
+                                    <Label className="mt-2.5 w-50 text-xs font-bold text-gray-500 uppercase">
                                         Email <span className="text-red">*</span>
                                     </Label>
                                     <div className="w-full">
@@ -171,7 +125,6 @@ export default function CreateStudentModal({
                                             type="email"
                                             placeholder="e.g. student@example.com"
                                             defaultValue={studentData?.email}
-                                            className={editMode ? 'bg-gray-200' : ''}
                                             readOnly={editMode}
                                         />
                                         <InputError message={errors.email} />
@@ -180,7 +133,7 @@ export default function CreateStudentModal({
 
                                 {/* STUDENT NUMBER */}
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-50 font-bold uppercase text-xs mt-2.5">
+                                    <Label className="mt-2.5 w-50 text-xs font-bold text-gray-500 uppercase">
                                         Student Number <span className="text-red">*</span>
                                     </Label>
                                     <div className="w-full">
@@ -189,7 +142,6 @@ export default function CreateStudentModal({
                                             type="text"
                                             placeholder="e.g. 2023-0001"
                                             defaultValue={studentData?.student_number}
-                                            className={editMode ? 'bg-gray-200' : ''}
                                             readOnly={editMode}
                                         />
                                         <InputError message={errors.student_number} />
@@ -198,7 +150,7 @@ export default function CreateStudentModal({
 
                                 {/* BRANCH */}
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-50 font-bold uppercase text-xs mt-2.5">
+                                    <Label className="mt-2.5 w-50 text-xs font-bold text-gray-500 uppercase">
                                         Branch <span className="text-red">*</span>
                                     </Label>
                                     <div className="w-full">
@@ -220,15 +172,11 @@ export default function CreateStudentModal({
 
                                 {/* COURSE */}
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-50 font-bold uppercase text-xs mt-2.5">
+                                    <Label className="mt-2.5 w-50 text-xs font-bold text-gray-500 uppercase">
                                         Course <span className="text-red">*</span>
                                     </Label>
                                     <div className="w-full">
-                                        <Select
-                                            value={selectedCourseId}
-                                            onValueChange={setSelectedCourseId}
-                                            disabled={!selectedBranchId}
-                                        >
+                                        <Select value={selectedCourseId} onValueChange={setSelectedCourseId} disabled={!selectedBranchId}>
                                             <SelectTrigger>
                                                 <SelectValue placeholder={selectedBranchId ? 'Select course' : 'Select branch first'} />
                                             </SelectTrigger>
@@ -246,7 +194,7 @@ export default function CreateStudentModal({
 
                                 {/* YEAR LEVEL */}
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-50 font-bold uppercase text-xs mt-2.5">
+                                    <Label className="mt-2.5 w-50 text-xs font-bold text-gray-500 uppercase">
                                         Year Level <span className="text-red">*</span>
                                     </Label>
                                     <div className="w-full">
@@ -268,10 +216,10 @@ export default function CreateStudentModal({
                                 {/* STATUS (edit only) */}
                                 {editMode && (
                                     <div className="flex">
-                                    <Label className="text-gray-500 w-50 font-bold uppercase text-xs mt-2.5">
-                                        Status <span className="text-red">*</span>
-                                    </Label>
-                                    <div className="w-full">
+                                        <Label className="mt-2.5 w-50 text-xs font-bold text-gray-500 uppercase">
+                                            Status <span className="text-red">*</span>
+                                        </Label>
+                                        <div className="w-full">
                                             <Select value={selectedStatus} onValueChange={setSelectedStatus}>
                                                 <SelectTrigger>
                                                     <SelectValue placeholder="Select status" />
@@ -287,12 +235,8 @@ export default function CreateStudentModal({
                                 )}
                             </div>
 
-                            <DialogFooter>
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    onClick={() => setOpen(false)}
-                                >
+                            <DialogFooter className="">
+                                <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
                                     Cancel
                                 </Button>
 

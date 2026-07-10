@@ -22,10 +22,26 @@ export interface NavItem {
     isActive?: boolean;
 }
 
+export interface LmsNotification {
+    id: number;
+    user_id: number;
+    type: string;
+    title: string;
+    message: string | null;
+    url: string | null;
+    read_at: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
 export interface SharedData {
     name: string;
     quote: { message: string; author: string };
     auth: Auth;
+    notifications: {
+        unread_count: number;
+        list: LmsNotification[];
+    };
     [key: string]: unknown;
 }
 
@@ -86,6 +102,7 @@ export interface Student {
     };
     branch?: Branch | null;
     course?: Course | null;
+    enrollment?: Pick<Enrollment, 'enrollment_id' | 'status' | 'enrolled_at' | 'dropped_at'> | null;
     created_at?: string;
     updated_at?: string;
 }
@@ -97,8 +114,8 @@ export interface Instructor {
     email: string;
     branch_id?: number | null;
     department_id?: number | null;
-    branch: string;
-    department: string;
+    branch?: Branch | string | null;
+    department?: Department | string | null;
     user_id: number;
     user?: {
         user_id: number;
@@ -211,14 +228,17 @@ export type Section = {
     section_id: number;
     course_id: number;
     subject_id: number;
+    school_year_id?: number | null;
     instructor_id: number | null;
     code: string;
-    schedule: string | null;
+    schedule: string[] | string | null;
     meeting_url: string | null;
     meeting_starts_at: string | null;
     meeting_ends_at: string | null;
+    max_students?: number;
     course?: Course;
     subject?: Subject;
+    school_year?: SchoolYear;
     instructor?: Instructor;
     enrollments: Enrollment[];
 };
@@ -270,6 +290,10 @@ export type PerformanceTask = {
     release_at?: string | null;
     due_at?: string | null;
     max_points?: string | number | null;
+    max_attempts?: number | string | null;
+    attempts_used?: number;
+    attempts_remaining?: number | null;
+    can_submit_more?: boolean;
     status: string;
     allow_late_submission: boolean;
     rubric?: Rubric | null;
@@ -328,7 +352,12 @@ export type Activity = {
     release_at?: string | null;
     due_at?: string | null;
     max_points?: string | number | null;
+    max_attempts?: number | null;
+    attempts_used?: number;
+    attempts_remaining?: number | null;
+    can_submit_more?: boolean;
     status: string;
+    submissions?: ActivitySubmission[];
     created_at?: string | null;
     updated_at?: string | null;
 };
@@ -346,7 +375,7 @@ export type ActivitySubmissionFile = {
     id: number;
     submission_id: number;
     file_name?: string | null;
-    file_path?: string | null;
+    file_path?: string | undefined;
     file_size?: number | string | null;
     created_at?: string | null;
     updated_at?: string | null;
@@ -392,6 +421,7 @@ export type Quiz = {
     show_results_immediately: boolean;
     questions?: QuizQuestion[];
     section?: Section | null;
+    responses?: QuizResponse[];
     created_at?: string | null;
     updated_at?: string | null;
 };
@@ -428,30 +458,85 @@ export type QuizQuestion = {
     max_words?: number | null;
 };
 
+export type SectionStudentAnalytics = {
+    student_id: number;
+    activities_completed: number;
+    activities_count: number;
+    performance_tasks_completed: number;
+    performance_tasks_count: number;
+    quizzes_completed: number;
+    quizzes_count: number;
+    attendance_present: number;
+    attendance_count: number;
+    overall_grade?: number | null;
+    completion_percent?: number | null;
+    at_risk: boolean;
+};
+
+export type SectionAnalytics = {
+    summary: {
+        students_count: number;
+        activities_count: number;
+        performance_tasks_count: number;
+        quizzes_count: number;
+        attendance_sessions_count: number;
+        activity_completion_rate?: number | null;
+        performance_task_completion_rate?: number | null;
+        quiz_completion_rate?: number | null;
+        attendance_rate?: number | null;
+        average_grade?: number | null;
+        at_risk_students_count: number;
+    };
+    students: SectionStudentAnalytics[];
+};
+
+export type QuizScoreDistributionBucket = {
+    label: string;
+    count: number;
+};
+
+export type QuizAnalytics = {
+    students_count: number;
+    submitted_count: number;
+    pending_count: number;
+    attempts_count: number;
+    needs_manual_review_count: number;
+    average_score?: number | null;
+    highest_score?: number | null;
+    lowest_score?: number | null;
+    pass_rate?: number | null;
+    score_distribution: QuizScoreDistributionBucket[];
+};
+
 export type AttendanceStudentStatus = 'present' | 'absent' | 'late' | 'excused';
 
-export type AttendanceRecord = {
-    attendance_record_id: number;
+export type Attendance = {
+    attendance_id: number;
     section_id: number;
     subject_id?: number | null;
     academic_term_id?: number | null;
     instructor_id?: number | null;
-    student_id?: number | null;
-    record_key: string;
-    record_type: 'student' | 'class' | string;
     term: string;
     attendance_no: number;
-    title: string;
+    title?: string | null;
     meeting_at?: string | null;
     meeting_ends_at?: string | null;
-    status: AttendanceStudentStatus | 'no_classes' | string;
     notes?: string | null;
-    class_status?: 'scheduled' | 'no_classes' | string;
-    remarks?: string | null;
-    no_class_reason?: string | null;
-    no_class_flagged_at?: string | null;
-    checked_at?: string | null;
+    status: string;
+    records?: AttendanceRecord[];
     academic_term?: AcademicTerm | null;
+    created_at?: string | null;
+    updated_at?: string | null;
+};
+
+export type AttendanceRecord = {
+    attendance_record_id: number;
+    attendance_id: number;
+    student_id: number;
+    status: Exclude<AttendanceStudentStatus, 'present'> | string;
+    remarks?: string | null;
+    checked_at?: string | null;
+    attendance?: Attendance | null;
     student?: Student | null;
     created_at?: string | null;
     updated_at?: string | null;
@@ -469,6 +554,7 @@ export type ForumTopic = {
     posted_at?: string | null;
     closes_at?: string | null;
     status: string;
+    is_pinned?: boolean;
     posts?: ForumPost[];
     created_at?: string | null;
     updated_at?: string | null;

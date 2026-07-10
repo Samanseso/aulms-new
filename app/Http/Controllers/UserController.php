@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UserRequest;
+use App\Models\Instructor;
+use App\Models\Student;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use App\Concerns\PasswordValidationRules;
 
@@ -82,6 +85,10 @@ class UserController extends Controller
 
     public function destroy(User $user): RedirectResponse
     {
+        // Cascade soft-delete to student/instructor profiles
+        Student::where('user_id', $user->user_id)->each(fn (Student $s) => $s->delete());
+        Instructor::where('user_id', $user->user_id)->each(fn (Instructor $i) => $i->delete());
+
         $user->delete();
 
         return back()->with([
@@ -94,7 +101,14 @@ class UserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
-        $user->update($request->validate());
+        $validated = $request->validate([
+            'name'   => ['sometimes', 'string', 'max:255'],
+            'email'  => ['sometimes', 'email', Rule::unique('users', 'email')->ignore($user->getKey(), $user->getKeyName())],
+            'role'   => ['sometimes', 'string', 'in:administrator,instructor,student'],
+            'status' => ['sometimes', 'string', 'in:active,inactive'],
+        ]);
+
+        $user->update($validated);
 
         return back()->with([
             'modal_status' => "success",
@@ -111,7 +125,13 @@ class UserController extends Controller
             'user_ids.*' => ['integer', 'exists:users,user_id'],
         ]);
 
-        User::destroy($validated['user_ids']);
+        $userIds = $validated['user_ids'];
+
+        // Cascade soft-delete to student/instructor profiles
+        Student::whereIn('user_id', $userIds)->each(fn (Student $s) => $s->delete());
+        Instructor::whereIn('user_id', $userIds)->each(fn (Instructor $i) => $i->delete());
+
+        User::destroy($userIds);
 
         return back()->with([
             'modal_status' => "success",

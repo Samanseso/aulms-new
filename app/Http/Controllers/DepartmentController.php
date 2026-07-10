@@ -17,22 +17,48 @@ class DepartmentController extends Controller
         $branchId = $request->integer('branch_id');
         $rows = min(max((int) $request->input('rows', 10), 1), 100);
 
-        $query = Department::with(['branch', 'courses'])->orderBy('name', 'asc');
+        $sortBy = $request->input('sort_by', 'created_at');
+        $sortDir = $request->input('sort_dir', 'desc');
+
+        $allowedSorts = ['name', 'description', 'created_at'];
+        if (!in_array($sortBy, $allowedSorts)) {
+            $sortBy = 'created_at';
+        }
+        $sortDir = in_array(strtolower($sortDir), ['asc', 'desc']) ? $sortDir : 'desc';
 
         if ($search !== '') {
-            $query->where(function ($inner) use ($search) {
-                $inner->where('name', 'like', "%{$search}%")
-                      ->orWhere('description', 'like', "%{$search}%");
-            });
-        }
-
-        if ($branchId) {
-            $query->where('branch_id', $branchId);
+            $query = Department::search($search)
+                ->query(fn ($q) => $q->with(['branch', 'courses'])
+                    ->when($branchId, fn($q2) => $q2->where('departments.branch_id', $branchId))
+                    ->orderBy("departments.{$sortBy}", $sortDir)
+                );
+        } else {
+            $query = Department::with(['branch', 'courses'])
+                ->when($branchId, fn($q2) => $q2->where('branch_id', $branchId))
+                ->orderBy($sortBy, $sortDir);
         }
 
         return Inertia::render('admin/utility/department', [
             'departments' => $query->paginate($rows)->withQueryString(),
             'branches'    => Branch::query()->orderBy('name')->get(),
+        ]);
+    }
+
+    public function create()
+    {
+        return Inertia::render('admin/utility/department-form', [
+            'department' => null,
+            'branches' => Branch::query()->orderBy('name')->get(),
+        ]);
+    }
+
+    public function edit(Department $department)
+    {
+        $department->load('branch');
+
+        return Inertia::render('admin/utility/department-form', [
+            'department' => $department,
+            'branches' => Branch::query()->orderBy('name')->get(),
         ]);
     }
 

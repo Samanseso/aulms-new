@@ -13,45 +13,99 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use App\Http\Controllers\Concerns\HandlesImports;
+use App\Imports\StudentImport;
+use App\Exports\StudentExport;
+use Maatwebsite\Excel\Facades\Excel;
+use Illuminate\Support\Facades\Cache;
 
 class StudentController extends Controller
 {
+    use HandlesImports;
+
+
     public function index(Request $request)
     {
         $rows = min(max((int) $request->input('rows', 10), 1), 100);
         $search = trim((string) $request->input('search', ''));
+        $branchId = $request->integer('branch_id');
+        $courseId = $request->integer('course_id');
+        $status = $request->input('status');
+        $sortBy = $request->input('sort_by', 'created_at');
+        $sortDir = $request->input('sort_dir', 'desc');
 
-        $students = Student::query()
-            ->with([
-                'user:user_id,status',
-                'branch:branch_id,name',
-                'course:course_id,branch_id,name,code',
-            ])
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($inner) use ($search) {
-                    $inner
-                        ->where('first_name', 'like', "%{$search}%")
-                        ->orWhere('middle_name', 'like', "%{$search}%")
-                        ->orWhere('last_name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('student_number', 'like', "%{$search}%")
-                        ->orWhereHas('branch', function ($branchQuery) use ($search) {
-                            $branchQuery->where('name', 'like', "%{$search}%");
-                        })
-                        ->orWhereHas('course', function ($courseQuery) use ($search) {
-                            $courseQuery
-                                ->where('name', 'like', "%{$search}%")
-                                ->orWhere('code', 'like', "%{$search}%");
-                        });
-                });
-            })
-            ->orderBy('last_name')
-            ->orderBy('first_name')
-            ->paginate($rows)
-            ->withQueryString();
+        $allowedSorts = ['last_name', 'first_name', 'email', 'student_number', 'status', 'created_at'];
+        if (!in_array($sortBy, $allowedSorts)) {
+            $sortBy = 'created_at';
+        }
+        $sortDir = in_array(strtolower($sortDir), ['asc', 'desc']) ? $sortDir : 'desc';
+
+        if ($search !== '') {
+            $students = Student::search($search)
+                ->query(fn ($query) => $query->with([
+                    'user:user_id,status',
+                    'branch:branch_id,name',
+                    'course:course_id,branch_id,name,code',
+                ])
+                ->when($branchId, fn($q) => $q->where('students.branch_id', $branchId))
+                ->when($courseId, fn($q) => $q->where('students.course_id', $courseId))
+                ->when($status, fn($q) => $q->whereHas('user', fn($uq) => $uq->where('users.status', $status)))
+                ->when($sortBy === 'status', function ($q) use ($sortDir) {
+                    $q->join('users', 'students.user_id', '=', 'users.user_id')
+                      ->orderBy('users.status', $sortDir);
+                }, function ($q) use ($sortBy, $sortDir) {
+                    $q->orderBy("students.{$sortBy}", $sortDir);
+                })
+                )
+                ->paginate($rows)
+                ->withQueryString();
+        } else {
+            $students = Student::query()
+                ->with([
+                    'user:user_id,status',
+                    'branch:branch_id,name',
+                    'course:course_id,branch_id,name,code',
+                ])
+                ->when($branchId, fn($q) => $q->where('branch_id', $branchId))
+                ->when($courseId, fn($q) => $q->where('course_id', $courseId))
+                ->when($status, fn($q) => $q->whereHas('user', fn($uq) => $uq->where('status', $status)))
+                ->when($sortBy === 'status', function ($q) use ($sortDir) {
+                    $q->join('users', 'students.user_id', '=', 'users.user_id')
+                      ->select('students.*')
+                      ->orderBy('users.status', $sortDir);
+                }, function ($q) use ($sortBy, $sortDir) {
+                    $q->orderBy($sortBy, $sortDir);
+                })
+                ->paginate($rows)
+                ->withQueryString();
+        }
 
         return Inertia::render('admin/users/students', [
             'students' => $students,
+            'branches' => Branch::query()->orderBy('name')->get(),
+            'courses' => Course::query()->with('branch')->orderBy('name')->get(),
+        ]);
+    }
+
+    public function create()
+    {
+        return Inertia::render('admin/users/student-form', [
+            'student' => null,
+            'branches' => Branch::query()->orderBy('name')->get(),
+            'courses' => Course::query()->with('branch')->orderBy('name')->get(),
+        ]);
+    }
+
+    public function edit(Student $student)
+    {
+        $student->load([
+            'user:user_id,status',
+            'branch:branch_id,name',
+            'course:course_id,branch_id,name,code',
+        ]);
+
+        return Inertia::render('admin/users/student-form', [
+            'student' => $student,
             'branches' => Branch::query()->orderBy('name')->get(),
             'courses' => Course::query()->with('branch')->orderBy('name')->get(),
         ]);
@@ -93,7 +147,7 @@ class StudentController extends Controller
             ]);
 
             // CREATE STUDENT
-            Student::create([
+            $student = Student::create([
                 'first_name'     => $validated['first_name'],
                 'middle_name'    => $validated['middle_name'] ?? null,
                 'last_name'      => $validated['last_name'],
@@ -104,15 +158,11 @@ class StudentController extends Controller
                 'course_id'      => $validated['course_id'],
                 'user_id'        => $user->user_id,
             ]);
+            $this->audit('student.created', $student, ['student_number' => $student->student_number]);
 
             DB::commit();
 
-            return redirect()->route('student.index')->with([
-                'modal_status' => 'success',
-                'modal_action' => 'create',
-                'modal_title' => 'Create successful!',
-                'modal_message' => "Student account for {$user->name} was created successfully.",
-            ]);
+            return redirect()->route('student.index')->with($this->modalFlash('Student', 'create', "Student account for {$user->name} was created successfully."));
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -161,15 +211,11 @@ class StudentController extends Controller
                 'course_id'      => $validated['course_id'],
                 'year_level'     => $validated['year_level'],
             ]);
+            $this->audit('student.updated', $student, ['student_number' => $student->student_number]);
 
             DB::commit();
 
-            return back()->with([
-                'modal_status'  => 'success',
-                'modal_action'  => 'update',
-                'modal_title'   => 'Update successful!',
-                'modal_message' => 'Student was updated successfully.',
-            ]);
+            return redirect()->route('student.index')->with($this->modalFlash('Student', 'update'));
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -178,4 +224,23 @@ class StudentController extends Controller
             ]);
         }
     }
+
+    public function import(Request $request): RedirectResponse
+    {
+        return $this->runImport(
+            $request,
+            new StudentImport,
+            StudentImport::importToDbMap(),
+            'Student import',
+            '/user/student',
+            'student.index'
+        );
+    }
+
+    public function export(Request $request)
+    {
+        $filters = $request->only(['search']);
+        return Excel::download(new StudentExport($filters), 'students.xlsx');
+    }
 }
+

@@ -1,8 +1,10 @@
-import { Badge } from '@/components/ui/badge';
+import { EmptyTableState } from '@/components/empty-table-state';
+import { Input } from '@/components/ui/input';
 import type { ClassResource, Section } from '@/types';
-import { Link, router } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { Copy, Download, FileText, LinkIcon, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useConfirmAction } from '../context/confirm-action-context';
 import { CopyClassworkDialog } from './copy-classwork-dialog';
 
 interface ResourceListProps {
@@ -17,9 +19,7 @@ function formatDate(value?: string | null) {
     }
 
     const date = new Date(value);
-    return Number.isNaN(date.getTime())
-        ? value.slice(0, 10)
-        : date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    return Number.isNaN(date.getTime()) ? value.slice(0, 10) : date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 }
 
 function statusLabel(value?: string | null) {
@@ -31,6 +31,8 @@ export function ResourceList({ resources, sections, section }: ResourceListProps
     const [search, setSearch] = useState('');
     const baseHref = `/instructor/classes/${section.section_id}/resources`;
 
+    const { setConfirmActionContent } = useConfirmAction();
+
     const filteredResources = useMemo(() => {
         const needle = search.trim().toLowerCase();
 
@@ -39,40 +41,37 @@ export function ResourceList({ resources, sections, section }: ResourceListProps
         }
 
         return resources.filter((resource) =>
-            [resource.title, resource.resource_type, resource.original_name, resource.status].filter(Boolean).join(' ').toLowerCase().includes(needle),
+            [resource.title, resource.resource_type, resource.original_name, resource.status]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase()
+                .includes(needle),
         );
     }, [resources, search]);
 
     function deleteResource(resource: ClassResource) {
-        if (!window.confirm(`Delete "${resource.title}"?`)) {
-            return;
-        }
-
-        router.delete(route('class-resources.destroy', resource.class_resource_id), {
-            preserveScroll: true,
+        setConfirmActionContent({
+            url: { url: route('class-resources.destroy', resource.class_resource_id), method: 'delete' },
+            action: 'Delete',
+            message: `Delete "${resource.title}"?`,
         });
     }
 
     return (
-        <div className="relative min-h-[640px] p-5 pb-24">
+        <div className="">
             {/* HEADER */}
             <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div className="flex gap-2">
-                    <div className="relative">
-                        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-                        <input
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Search resource..."
-                            className="h-10 w-[12rem] rounded-md border border-slate-200 pl-10 pr-3 text-sm outline-none focus:border-blue"
-                        />
-                    </div>
+                    <Input
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search resource..."
+                        startIcon={<Search className="size-4 text-slate-400" />}
+                        className="h-10 w-[12rem] border-slate-200 shadow-none"
+                    />
                 </div>
 
-                <Link
-                    href={`${baseHref}/create`}
-                    className="inline-flex items-center gap-2 rounded-md bg-blue px-4 py-2 text-sm text-white"
-                >
+                <Link href={`${baseHref}/create`} className="bg-blue inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm text-white">
                     <Plus className="size-4" />
                     Add Resource
                 </Link>
@@ -80,31 +79,20 @@ export function ResourceList({ resources, sections, section }: ResourceListProps
 
             {/* EMPTY */}
             {filteredResources.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white py-20 text-slate-400">
-                    <p className="text-sm">No resources found.</p>
-                </div>
+                <EmptyTableState message="No resources found." />
             ) : (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {filteredResources.map((resource) => (
-                        <div
-                            key={resource.class_resource_id}
-                            className="flex flex-col rounded-lg bg-slate-100 shadow-sm"
-                        >
+                        <div key={resource.class_resource_id} className="flex flex-col rounded-lg bg-slate-100 shadow-sm">
                             {/* HEADER */}
                             <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-2">
                                 <div className="min-w-0 flex-1">
-                                    <p className="mb-1 text-xs text-slate-400 capitalize">
-                                        {resource.resource_type}
-                                    </p>
+                                    <p className="mb-1 text-xs text-slate-400 capitalize">{resource.resource_type}</p>
 
-                                    <p className="truncate font-semibold text-slate-800">
-                                        {resource.title}
-                                    </p>
+                                    <p className="truncate font-semibold text-slate-800">{resource.title}</p>
                                 </div>
 
-                                <span className="rounded-sm bg-[#00443f] px-2 py-1 text-[10px] text-white">
-                                    {statusLabel(resource.status)}
-                                </span>
+                                <span className="rounded-sm bg-[#00443f] px-2 py-1 text-[10px] text-white">{statusLabel(resource.status)}</span>
                             </div>
 
                             {/* BODY */}
@@ -115,9 +103,7 @@ export function ResourceList({ resources, sections, section }: ResourceListProps
                                     ) : (
                                         <FileText className="size-3.5 text-slate-400" />
                                     )}
-                                    <span className="truncate">
-                                        {resource.original_name ?? resource.url ?? '-'}
-                                    </span>
+                                    <span className="truncate">{resource.original_name ?? resource.url ?? '-'}</span>
                                 </div>
 
                                 <div>
@@ -140,7 +126,7 @@ export function ResourceList({ resources, sections, section }: ResourceListProps
 
                                 <button
                                     onClick={() => setCopyResource(resource)}
-                                    className="flex size-8 items-center justify-center rounded-full bg-blue text-white"
+                                    className="bg-blue flex size-8 items-center justify-center rounded-full text-white"
                                 >
                                     <Copy className="size-4" />
                                 </button>

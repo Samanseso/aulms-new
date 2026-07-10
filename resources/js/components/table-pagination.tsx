@@ -1,18 +1,13 @@
-import { PaginationLink, Pagination } from "@/types";
-import { Button } from "./ui/button";
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
-import { Link } from "@inertiajs/react";
+import { Pagination, PaginationLink } from '@/types';
+import { Link } from '@inertiajs/react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Button } from './ui/button';
 
 interface TablePaginationProps {
     data: Pagination<any>;
 }
 
-function getVisiblePages(
-    links: PaginationLink[],
-    current: number,
-    total: number,
-    offset: number = 2
-): PaginationLink[] {
+function getVisiblePages(links: PaginationLink[], current: number, total: number, offset: number = 2): PaginationLink[] {
     let start = current - offset;
     let end = current + offset;
 
@@ -30,59 +25,48 @@ function getVisiblePages(
 
     const pages: PaginationLink[] = [];
     for (let p = start; p <= end; p++) {
-        const link = links.find(l => parseInt(l.label) === p);
+        const link = links.find((l) => parseInt(l.label) === p);
         if (link) pages.push(link);
     }
 
     return pages;
 }
 
-
-
-
 export function TablePagination({ data }: TablePaginationProps) {
     const visiblePages = getVisiblePages(data.links, data.current_page, data.last_page, 2);
 
     return (
         <div className="flex justify-between gap-2">
-
-            {
-                data.prev_page_url &&
+            {data.prev_page_url && (
                 <Link href={data.prev_page_url}>
                     <Button variant="outline" size="icon" disabled={data.prev_page_url == null}>
                         <ChevronLeft />
                     </Button>
                 </Link>
-            }
+            )}
             <div className="flex space-x-2">
-                {
-                    visiblePages.map((page) => (
-                        <Button
-                            key={parseInt(page.label)}
-                            variant="outline"
-                            disabled={!page.url}
-                            size="icon"
-                            className={`${parseInt(page.label) === data.current_page ? 'bg-blue text-white' : ''}`}
-                            asChild
-                        >
-                            <Link href={page.url ?? '#'}>{page.label}</Link>
-                        </Button>
-                    ))
-                }
+                {visiblePages.map((page) => (
+                    <Button
+                        key={parseInt(page.label)}
+                        variant="outline"
+                        disabled={!page.url}
+                        size="icon"
+                        className={`${parseInt(page.label) === data.current_page ? 'bg-blue text-white' : ''}`}
+                        asChild
+                    >
+                        <Link href={page.url ?? '#'}>{page.label}</Link>
+                    </Button>
+                ))}
             </div>
             <div>
-                {
-                    data.next_page_url &&
+                {data.next_page_url && (
                     <Link href={data.next_page_url}>
                         <Button variant="outline" size="icon" disabled={data.next_page_url == null} className="cursor-pointer">
                             <ChevronRight />
                         </Button>
                     </Link>
-                }
-
+                )}
             </div>
         </div>
-
-    )
+    );
 }
-

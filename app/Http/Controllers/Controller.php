@@ -2,8 +2,28 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
+use Illuminate\Database\Eloquent\Model;
+
 abstract class Controller
 {
+    protected function audit(string $action, ?Model $auditable = null, array $payload = []): void
+    {
+        $user = request()->user();
+
+        if ($user) {
+            AuditLog::record($user, $action, $auditable, $payload);
+        }
+    }
+
+    /**
+     * Escape LIKE wildcard characters so user input is treated as literal text.
+     */
+    protected function escapeLike(string $value): string
+    {
+        return str_replace(['%', '_'], ['\\%', '\\_'], $value);
+    }
+
     protected function modalFlash(
         string $module,
         string $action,

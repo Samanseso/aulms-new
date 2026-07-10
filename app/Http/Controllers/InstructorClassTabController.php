@@ -16,9 +16,9 @@ class InstructorClassTabController extends Controller
         return $this->renderTab($request, $section, 'Attendance', 'attendance', $this->attendanceItems($section));
     }
 
-    public function writtenWorks(Request $request, Section $section): Response
+    public function activity(Request $request, Section $section): Response
     {
-        return $this->renderTab($request, $section, 'Written Works', 'written-works', $this->activityItems($section));
+        return $this->renderTab($request, $section, 'Activity', 'activity', $this->activityItems($section));
     }
 
     public function quiz(Request $request, Section $section): Response
@@ -90,19 +90,17 @@ class InstructorClassTabController extends Controller
 
     private function attendanceItems(Section $section): array
     {
-        if (! Schema::hasTable('attendance_records')) {
+        if (! Schema::hasTable('attendances')) {
             return [];
         }
 
-        return DB::table('attendance_records')
+        return DB::table('attendances')
             ->where('section_id', $section->section_id)
-            ->select('meeting_at', 'term', 'title')
-            ->groupBy('meeting_at', 'term', 'title')
             ->orderBy('meeting_at')
             ->limit(100)
             ->get()
-            ->map(fn ($attendance, $index) => [
-                'id' => $index + 1,
+            ->map(fn ($attendance) => [
+                'id' => $attendance->attendance_id,
                 'title' => $attendance->title ?? 'Attendance',
                 'description' => null,
                 'meta' => $this->formatDate($attendance->meeting_at ?? null, 'Date'),

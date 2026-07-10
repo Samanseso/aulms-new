@@ -1,12 +1,12 @@
-import { Head } from '@inertiajs/react';
 import CreateSectionLayout from '@/layouts/create-section-layout';
+import { Head } from '@inertiajs/react';
 
 export default function CreateSection({ step }: { step: number }) {
     return (
         <>
             <Head title="Create Section" />
             <CreateSectionLayout>
-                <div className="max-w-2xl mx-auto">
+                <div className="mx-auto max-w-2xl">
                     {step === 1 && (
                         <div className="space-y-6">
                             <h2 className="text-xl font-bold text-slate-900">Basic Details</h2>

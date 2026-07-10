@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ClassResource;
 use App\Models\Section;
+use App\Support\LmsNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -66,7 +67,7 @@ class ClassResourceController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, LmsNotificationService $notifications): RedirectResponse
     {
         $validated = $request->validate($this->rules());
 
@@ -82,6 +83,17 @@ class ClassResourceController extends Controller
         ]);
 
         $this->storeFile($request, $resource);
+        $this->audit('resource.created', $resource);
+
+        if ($resource->status === 'published') {
+            $notifications->createForSectionStudents(
+                $section,
+                'resource.published',
+                "New Resource: {$resource->title}",
+                "A new resource has been posted in {$section->code}.",
+                "/lms/classes/{$section->section_id}/resources"
+            );
+        }
 
         return redirect()->route('instructor.classes.resources', ["section" => $section->section_id])->with($this->modalFlash('Resource', 'create', "Resource {$resource->title} was created successfully."));
     }
@@ -96,6 +108,7 @@ class ClassResourceController extends Controller
 
         $resource->update($validated);
         $this->storeFile($request, $resource);
+        $this->audit('resource.updated', $resource);
 
         return redirect()->route('instructor.classes.resources', ["section" => $resource->section_id])->with($this->modalFlash('Resource', 'update', "Resource {$resource->title} was updated successfully."));
     }
@@ -107,6 +120,7 @@ class ClassResourceController extends Controller
 
         $resourceTitle = $resource->title;
         $resource->delete();
+        $this->audit('resource.deleted', null, ['title' => $resourceTitle]);
 
         return back()->with($this->modalFlash('Resource', 'delete', "Resource {$resourceTitle} was deleted successfully."));
     }
@@ -133,6 +147,8 @@ class ClassResourceController extends Controller
             $copy->instructor_id = $instructor->instructor_id;
             $copy->save();
         }
+
+        $this->audit('resource.copied', $resource, ['target_sections' => $sections->pluck('section_id')->toArray()]);
 
         return back()->with($this->modalFlash('Resource', 'copy', "Resource {$resource->title} was copied to {$sections->count()} section(s) successfully."));
     }
@@ -176,6 +192,12 @@ class ClassResourceController extends Controller
     {
         return Section::query()
             ->where('instructor_id', $instructorId)
+            ->when(\App\Models\SchoolYear::activeId(), function ($query, $activeSchoolYearId) {
+                $query->where(function ($sub) use ($activeSchoolYearId) {
+                    $sub->where('school_year_id', $activeSchoolYearId)
+                        ->orWhereNull('school_year_id');
+                });
+            })
             ->with(['subject', 'course'])
             ->orderBy('code')
             ->get();

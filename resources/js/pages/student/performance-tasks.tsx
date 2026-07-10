@@ -1,64 +1,155 @@
-import { Button } from '@/components/ui/button';
+import { EmptyTableState } from '@/components/empty-table-state';
+import { TablePagination } from '@/components/table-pagination';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import StudentClassroomLayout from '@/layouts/student-classroom-layout';
-import type { PerformanceTask, Section } from '@/types';
+import { cn } from '@/lib/utils';
+import type { Pagination, PerformanceTask, Section } from '@/types';
 import { Link } from '@inertiajs/react';
-import { CalendarClock, CalendarDays, ListChecks } from 'lucide-react';
+import { CalendarClock, CalendarDays, ListChecks, Search } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
 interface StudentPerformanceTasksPageProps {
     section: Section;
-    performanceTasks: PerformanceTask[];
+    performanceTasks: PerformanceTask[] | Pagination<PerformanceTask[]>;
 }
 
 function formatDate(value?: string | null) {
     if (!value) return '-';
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? value : date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    return Number.isNaN(date.getTime())
+        ? value
+        : date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 export default function StudentPerformanceTasksPage({ section, performanceTasks }: StudentPerformanceTasksPageProps) {
+    const taskItems = Array.isArray(performanceTasks) ? performanceTasks : performanceTasks.data;
+    const pagination = Array.isArray(performanceTasks) ? null : performanceTasks;
     const href = `/lms/classes/${section.section_id}/performance-tasks`;
+
+    const [search, setSearch] = useState('');
+    const [termFilter, setTermFilter] = useState('all');
+    const [statusFilter, setStatusFilter] = useState('all');
+
+    const terms = useMemo(() => {
+        return Array.from(new Set(taskItems.map((t) => t.term ?? 'Preliminaries')));
+    }, [taskItems]);
+
+    const filteredTasks = useMemo(() => {
+        const needle = search.trim().toLowerCase();
+
+        return taskItems.filter((task) => {
+            const termName = task.term ?? 'Preliminaries';
+            const hasSubmission = task.submissions && task.submissions.length > 0;
+            const submissionStatus = hasSubmission ? 'submitted' : 'pending';
+
+            const matchesSearch =
+                !needle || [task.term, task.task_no, task.title, task.max_points].filter(Boolean).join(' ').toLowerCase().includes(needle);
+
+            const matchesTerm = termFilter === 'all' || termName === termFilter;
+            const matchesStatus = statusFilter === 'all' || submissionStatus === statusFilter;
+
+            return matchesSearch && matchesTerm && matchesStatus;
+        });
+    }, [taskItems, search, termFilter, statusFilter]);
 
     return (
         <StudentClassroomLayout section={section} title="Performance Tasks" titleHref={href}>
-            <div className="min-h-[640px] p-5">
-                {performanceTasks.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white py-20 text-slate-400">
-                        <p className="text-sm">No performance tasks posted yet.</p>
-                    </div>
+            <div className="p-5">
+                {/* FILTER ROW */}
+                <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <Input
+                        startIcon={<Search className="size-4.5 text-slate-400" />}
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search task..."
+                        className="w-full sm:w-[15rem]"
+                    />
+
+                    <Select onValueChange={setTermFilter} defaultValue="all">
+                        <SelectTrigger className="w-full sm:w-[10rem]">
+                            <SelectValue placeholder="Select term" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All terms</SelectItem>
+                            {terms.map((term) => (
+                                <SelectItem key={term} value={term}>
+                                    {term}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+
+                    <Select onValueChange={setStatusFilter} defaultValue="all">
+                        <SelectTrigger className="w-full sm:w-[10rem]">
+                            <SelectValue placeholder="Select status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All status</SelectItem>
+                            <SelectItem value="submitted">Submitted</SelectItem>
+                            <SelectItem value="pending">Pending</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+
+                {filteredTasks.length === 0 ? (
+                    <EmptyTableState message="No performance tasks found." />
                 ) : (
-                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                        {performanceTasks.map((task) => (
-                            <article key={task.performance_task_id} className="rounded-lg bg-slate-100 p-5 shadow-sm">
-                                <p className="text-xs text-slate-400">
-                                    {task.term ?? 'Preliminaries'} · Task #{task.task_no}
-                                </p>
-                                <h2 className="mt-1 truncate text-lg font-semibold text-slate-800">{task.title}</h2>
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+                        {filteredTasks.map((task) => {
+                            const hasSubmission = task.submissions && task.submissions.length > 0;
+                            return (
+                                <Link key={task.performance_task_id} href={`${href}/${task.performance_task_id}`}>
+                                    <article className="flex flex-col justify-between rounded-lg bg-slate-100 dark:bg-neutral-800 p-5 shadow-sm">
+                                        <div>
+                                            <div className="mb-3 flex items-start justify-between gap-3">
+                                                <p className="text-xs text-slate-400 dark:text-neutral-500">
+                                                    {task.term ?? 'Preliminaries'} · Task #{task.task_no}
+                                                </p>
+                                            </div>
+                                            <h2 className="mt-1 line-clamp-2 min-h-10 text-lg font-semibold text-slate-800 dark:text-neutral-200">{task.title}</h2>
 
-                                <div className="mt-5 space-y-2 text-xs text-slate-500">
-                                    <div className="flex items-center gap-2">
-                                        <CalendarDays className="size-3.5 text-slate-400" />
-                                        <span className="w-16 text-slate-400">Release</span>
-                                        <span>{formatDate(task.release_at)}</span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <CalendarClock className="size-3.5 text-slate-400" />
-                                        <span className="w-16 text-slate-400">Deadline</span>
-                                        <span>{formatDate(task.due_at)}</span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <ListChecks className="size-3.5 text-slate-400" />
-                                        <span className="w-16 text-slate-400">Points</span>
-                                        <span>{task.max_points ?? '-'}</span>
-                                    </div>
-                                </div>
+                                            <div className="mt-5 space-y-2 text-xs text-slate-500 dark:text-neutral-400">
+                                                <div className="flex items-center gap-2">
+                                                    <CalendarDays className="size-3.5 text-slate-400 dark:text-neutral-500" />
+                                                    <span className="w-16 text-slate-400 dark:text-neutral-500">Release</span>
+                                                    <span>{formatDate(task.release_at)}</span>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <CalendarClock className="size-3.5 text-slate-400 dark:text-neutral-500" />
+                                                    <span className="w-16 text-slate-400 dark:text-neutral-500">Deadline</span>
+                                                    <span>{formatDate(task.due_at)}</span>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <ListChecks className="size-3.5 text-slate-400 dark:text-neutral-500" />
+                                                    <span className="w-16 text-slate-400 dark:text-neutral-500">Points</span>
+                                                    <span>{task.max_points ?? '-'}</span>
+                                                </div>
+                                            </div>
+                                        </div>
 
-                                <div className="mt-5">
-                                    <Button asChild>
-                                        <Link href={`${href}/${task.performance_task_id}`}>Open Task</Link>
-                                    </Button>
-                                </div>
-                            </article>
-                        ))}
+                                        <div className="mt-5 flex justify-end">
+                                            <Badge
+                                                variant="secondary"
+                                                className={cn(
+                                                    'h-6 rounded-sm px-2 py-0 text-[10px] font-semibold text-white uppercase',
+                                                    hasSubmission ? 'bg-emerald-600 hover:bg-emerald-600/90' : 'bg-yellow-600 hover:bg-yellow-600/90',
+                                                )}
+                                            >
+                                                {hasSubmission ? 'Submitted' : 'Pending'}
+                                            </Badge>
+                                        </div>
+                                    </article>
+                                </Link>
+                            );
+                        })}
+                    </div>
+                )}
+
+                {pagination && pagination.last_page > 1 && (
+                    <div className="mt-6 flex justify-end">
+                        <TablePagination data={pagination} />
                     </div>
                 )}
             </div>

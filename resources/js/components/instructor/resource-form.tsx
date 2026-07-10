@@ -1,6 +1,7 @@
 import ClassResourceController from '@/actions/App/Http/Controllers/ClassResourceController';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import type { ClassResource, Section } from '@/types';
 import { Form, Link } from '@inertiajs/react';
@@ -37,11 +38,11 @@ export function ResourceForm({ section, resource }: ResourceFormProps) {
     const formMethod = resource ? 'post' : routeDef.method;
 
     return (
-        <Form action={routeDef.url} method={formMethod} options={{ preserveScroll: true }} className="relative min-h-[560px] bg-white shadow-sm">
+        <Form action={routeDef.url} method={formMethod} options={{ preserveScroll: true }} className="relative min-h-[560px] bg-white shadow-sm dark:bg-neutral-900 dark:shadow-neutral-950/30">
             {({ processing, errors }) => (
                 <>
                     <div className="flex items-start justify-between px-8 py-10">
-                        <h2 className="text-base font-semibold uppercase text-slate-900">{resource ? 'EDIT RESOURCES' : 'NEW RESOURCES'}</h2>
+                        <h2 className="text-base font-semibold text-slate-900 uppercase">{resource ? 'EDIT RESOURCES' : 'NEW RESOURCES'}</h2>
                         <p className="text-xs text-slate-500">
                             Indicates required fields <span className="text-red">*</span>
                         </p>
@@ -59,10 +60,10 @@ export function ResourceForm({ section, resource }: ResourceFormProps) {
                             <label className="text-xs font-medium text-slate-500">
                                 Title <span className="text-red">*</span>
                             </label>
-                            <input
+                            <Input
                                 name="title"
                                 defaultValue={resource?.title ?? ''}
-                                className="mt-1 h-10 w-full rounded-sm border border-slate-200 px-3 text-sm outline-none focus:border-blue focus:ring-2 focus:ring-blue/15"
+                                className="focus-within:ring-blue/15 mt-1 h-10 w-full rounded-sm border-slate-200 shadow-none"
                             />
                             <InputError message={errors.title} />
                         </div>
@@ -74,7 +75,7 @@ export function ResourceForm({ section, resource }: ResourceFormProps) {
                             <select
                                 name="status"
                                 defaultValue={resource?.status ?? 'published'}
-                                className="mt-1 h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue focus:ring-2 focus:ring-blue/15"
+                                className="focus:border-blue focus:ring-blue/15 mt-1 h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:ring-2"
                             >
                                 {STATUS_OPTIONS.map((status) => (
                                     <option key={status.value} value={status.value}>
@@ -93,7 +94,7 @@ export function ResourceForm({ section, resource }: ResourceFormProps) {
                                 name="resource_type"
                                 value={resourceType}
                                 onChange={(event) => setResourceType(event.target.value)}
-                                className="mt-1 h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue focus:ring-2 focus:ring-blue/15"
+                                className="focus:border-blue focus:ring-blue/15 mt-1 h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:ring-2"
                             >
                                 {TYPE_OPTIONS.map((type) => (
                                     <option key={type.value} value={type.value}>
@@ -110,11 +111,11 @@ export function ResourceForm({ section, resource }: ResourceFormProps) {
                                     <LinkIcon className="size-3.5" />
                                     Resource Link <span className="text-red">*</span>
                                 </label>
-                                <input
+                                <Input
                                     name="url"
                                     defaultValue={resource?.url ?? ''}
                                     placeholder="https://..."
-                                    className="mt-1 h-10 w-full rounded-sm border border-slate-200 px-3 text-sm outline-none focus:border-blue focus:ring-2 focus:ring-blue/15"
+                                    className="focus-within:ring-blue/15 mt-1 h-10 w-full rounded-sm border-slate-200 shadow-none"
                                 />
                                 <InputError message={errors.url} />
                             </div>
@@ -139,7 +140,8 @@ export function ResourceForm({ section, resource }: ResourceFormProps) {
                                     />
                                 </label>
                                 <p className="mt-1 text-[11px] text-slate-500">
-                                    <span className="font-semibold text-red">NOTE:</span> PDF, MS WORD, EXCEL & POWERPOINT files are allowed with maximum size of 45MB
+                                    <span className="text-red font-semibold">NOTE:</span> PDF, MS WORD, EXCEL & POWERPOINT files are allowed with
+                                    maximum size of 45MB
                                 </p>
                                 <InputError message={errors.resource_file} />
                             </div>
@@ -151,7 +153,7 @@ export function ResourceForm({ section, resource }: ResourceFormProps) {
                                 name="description"
                                 defaultValue={resource?.description ?? ''}
                                 rows={5}
-                                className="mt-1 w-full resize-y rounded-sm border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue focus:ring-2 focus:ring-blue/15"
+                                className="focus:border-blue focus:ring-blue/15 mt-1 w-full resize-y rounded-sm border border-slate-200 px-4 py-3 text-sm outline-none focus:ring-2"
                             />
                             <InputError message={errors.description} />
                         </div>
@@ -163,9 +165,7 @@ export function ResourceForm({ section, resource }: ResourceFormProps) {
                             Submit
                         </Button>
                         <Button type="button" variant="secondary" asChild>
-                            <Link href={route("instructor.classes.resources", { section: section.section_id })}>
-                                Cancel
-                            </Link>
+                            <Link href={route('instructor.classes.resources', { section: section.section_id })}>Cancel</Link>
                         </Button>
                     </div>
                 </>

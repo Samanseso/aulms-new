@@ -9,10 +9,10 @@ interface InstructorActivitiesPageProps {
 }
 
 export default function InstructorActivitiesPage({ section, sections, activities }: InstructorActivitiesPageProps) {
-    const activitiesHref = `/instructor/classes/${section.section_id}/written-works`;
+    const activitiesHref = `/instructor/classes/${section.section_id}/activity`;
 
     return (
-        <InstructorClassroomLayout section={section} title="Written" titleHref={activitiesHref}>
+        <InstructorClassroomLayout section={section} title="Activity" titleHref={activitiesHref}>
             <ActivityList section={section} sections={sections} activities={activities} />
         </InstructorClassroomLayout>
     );

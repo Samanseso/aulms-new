@@ -29,6 +29,7 @@ class Activity extends Model implements HasMedia
         'release_at',
         'due_at',
         'max_points',
+        'max_attempts',
         'status',
     ];
 
@@ -38,6 +39,7 @@ class Activity extends Model implements HasMedia
         'instructor_id' => 'integer',
         'activity_no' => 'integer',
         'max_points' => 'integer',
+        'max_attempts' => 'integer',
         'release_at' => 'datetime',
         'due_at' => 'datetime',
     ];

@@ -30,74 +30,52 @@ interface CreateSectionModalProps {
     editSection?: Section;
 }
 
-export default function CreateSectionModal({
-    courses,
-    instructors,
-    course,
-    subject,
-    setOpen,
-    editSection,
-}: CreateSectionModalProps) {
+export default function CreateSectionModal({ courses, instructors, course, subject, setOpen, editSection }: CreateSectionModalProps) {
     const editMode = !!editSection;
 
-    const [instructorId, setInstructorId]       = useState<string>(editSection?.instructor_id?.toString() ?? '');
-    const [code, setCode]                       = useState<string>(editSection?.code ?? '');
-    const [schedule, setSchedule]               = useState<string>(editSection?.schedule ?? '');
-    const [meetingUrl, setMeetingUrl]           = useState<string>(editSection?.meeting_url ?? '');
+    const [instructorId, setInstructorId] = useState<string>(editSection?.instructor_id?.toString() ?? '');
+    const [code, setCode] = useState<string>(editSection?.code ?? '');
+    const [schedule, setSchedule] = useState<string>(editSection?.schedule ?? '');
+    const [meetingUrl, setMeetingUrl] = useState<string>(editSection?.meeting_url ?? '');
     const [meetingStartsAt, setMeetingStartsAt] = useState<string>(editSection?.meeting_starts_at ?? '');
-    const [meetingEndsAt, setMeetingEndsAt]     = useState<string>(editSection?.meeting_ends_at ?? '');
+    const [meetingEndsAt, setMeetingEndsAt] = useState<string>(editSection?.meeting_ends_at ?? '');
 
-    const action = editMode
-        ? route('section.update', editSection.section_id)
-        : route('section.store');
+    const action = editMode ? route('section.update', editSection.section_id) : route('section.store');
 
     const method = editMode ? 'put' : 'post';
 
     return (
         <Dialog open={true} onOpenChange={setOpen}>
-            <DialogContent className="bg-white lg:max-w-xl">
+            <DialogContent className="bg-card lg:max-w-xl">
                 <DialogTitle>{editMode ? 'Edit Section' : 'Create Section'}</DialogTitle>
                 <DialogDescription>
-                    {editMode
-                        ? 'Update the details of this section.'
-                        : 'Fill in the details to create a new section.'}
+                    {editMode ? 'Update the details of this section.' : 'Fill in the details to create a new section.'}
                 </DialogDescription>
 
                 <Form action={action} method={method} onSuccess={() => setOpen(false)}>
                     {({ processing, errors }) => (
                         <>
                             <div className="mt-5 mb-10 flex flex-col gap-4">
-
-                                {editMode && (
-                                    <input type="hidden" name="section_id" value={editSection.section_id} />
-                                )}
+                                {editMode && <input type="hidden" name="section_id" value={editSection.section_id} />}
 
                                 {/* CODE */}
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-40 font-bold uppercase text-xs mt-2.5">
+                                    <Label className="mt-2.5 w-40 text-xs font-bold text-gray-500 uppercase">
                                         Code <span className="text-red">*</span>
                                     </Label>
                                     <div className="w-full">
-                                        <Input
-                                            placeholder="e.g. BSCS-1A"
-                                            value={code}
-                                            onChange={(e) => setCode(e.target.value)}
-                                        />
+                                        <Input placeholder="e.g. BSCS-1A" value={code} onChange={(e) => setCode(e.target.value)} />
                                         <InputError className="mt-2" message={errors.code} />
                                     </div>
                                 </div>
 
                                 {/* INSTRUCTOR */}
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-40 font-bold uppercase text-xs mt-2.5">
-                                        Instructor
-                                    </Label>
+                                    <Label className="mt-2.5 w-40 text-xs font-bold text-gray-500 uppercase">Instructor</Label>
                                     <div className="w-full">
                                         <Select
                                             value={instructorId || 'none'}
-                                            onValueChange={(value) =>
-                                                setInstructorId(value === 'none' ? '' : value)
-                                            }
+                                            onValueChange={(value) => setInstructorId(value === 'none' ? '' : value)}
                                         >
                                             <SelectTrigger>
                                                 <SelectValue placeholder="Select instructor" />
@@ -105,10 +83,7 @@ export default function CreateSectionModal({
                                             <SelectContent>
                                                 <SelectItem value="none">No instructor</SelectItem>
                                                 {instructors.map((instructor) => (
-                                                    <SelectItem
-                                                        key={instructor.instructor_id}
-                                                        value={instructor.instructor_id.toString()}
-                                                    >
+                                                    <SelectItem key={instructor.instructor_id} value={instructor.instructor_id.toString()}>
                                                         {instructor.first_name} {instructor.last_name}
                                                     </SelectItem>
                                                 ))}
@@ -120,15 +95,9 @@ export default function CreateSectionModal({
 
                                 {/* SCHEDULE */}
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-40 font-bold uppercase text-xs mt-2.5">
-                                        Schedule
-                                    </Label>
+                                    <Label className="mt-2.5 w-40 text-xs font-bold text-gray-500 uppercase">Schedule</Label>
                                     <div className="w-full">
-                                        <Input
-                                            placeholder="e.g. MWF 8:00–9:00 AM"
-                                            value={schedule}
-                                            onChange={(e) => setSchedule(e.target.value)}
-                                        />
+                                        <Input placeholder="e.g. MWF 8:00–9:00 AM" value={schedule} onChange={(e) => setSchedule(e.target.value)} />
                                         <InputError className="mt-2" message={errors.schedule} />
                                     </div>
                                 </div>
@@ -150,34 +119,21 @@ export default function CreateSectionModal({
 
                                 {/* MEETING START */}
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-40 font-bold uppercase text-xs mt-2.5">
-                                        Meeting Start
-                                    </Label>
+                                    <Label className="mt-2.5 w-40 text-xs font-bold text-gray-500 uppercase">Meeting Start</Label>
                                     <div className="w-full">
-                                        <Input
-                                            type="string"
-                                            value={meetingStartsAt}
-                                            onChange={(e) => setMeetingStartsAt(e.target.value)}
-                                        />
+                                        <Input type="string" value={meetingStartsAt} onChange={(e) => setMeetingStartsAt(e.target.value)} />
                                         <InputError className="mt-2" message={errors.meeting_starts_at} />
                                     </div>
                                 </div>
 
                                 {/* MEETING END */}
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-40 font-bold uppercase text-xs mt-2.5">
-                                        Meeting End
-                                    </Label>
+                                    <Label className="mt-2.5 w-40 text-xs font-bold text-gray-500 uppercase">Meeting End</Label>
                                     <div className="w-full">
-                                        <Input
-                                            type="string"
-                                            value={meetingEndsAt}
-                                            onChange={(e) => setMeetingEndsAt(e.target.value)}
-                                        />
+                                        <Input type="string" value={meetingEndsAt} onChange={(e) => setMeetingEndsAt(e.target.value)} />
                                         <InputError className="mt-2" message={errors.meeting_ends_at} />
                                     </div>
                                 </div>
-
                             </div>
 
                             <DialogFooter>
@@ -191,14 +147,14 @@ export default function CreateSectionModal({
                             </DialogFooter>
 
                             {/* Hidden inputs */}
-                            <input type="hidden" name="course_id"         value={course.course_id} />
-                            <input type="hidden" name="subject_id"        value={subject.subject_id} />
-                            <input type="hidden" name="instructor_id"     value={instructorId} />
-                            <input type="hidden" name="code"              value={code} />
-                            <input type="hidden" name="schedule"          value={schedule} />
-                            <input type="hidden" name="meeting_url"       value={meetingUrl} />
+                            <input type="hidden" name="course_id" value={course.course_id} />
+                            <input type="hidden" name="subject_id" value={subject.subject_id} />
+                            <input type="hidden" name="instructor_id" value={instructorId} />
+                            <input type="hidden" name="code" value={code} />
+                            <input type="hidden" name="schedule" value={schedule} />
+                            <input type="hidden" name="meeting_url" value={meetingUrl} />
                             <input type="hidden" name="meeting_starts_at" value={meetingStartsAt} />
-                            <input type="hidden" name="meeting_ends_at"   value={meetingEndsAt} />
+                            <input type="hidden" name="meeting_ends_at" value={meetingEndsAt} />
                         </>
                     )}
                 </Form>

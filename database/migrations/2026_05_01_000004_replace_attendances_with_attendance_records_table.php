@@ -38,11 +38,25 @@ return new class extends Migration
                 $table->unique(['section_id', 'meeting_at', 'record_key'], 'attendance_records_meeting_key_unique');
                 $table->index(['section_id', 'term']);
                 $table->index(['student_id', 'status']);
-                $table->foreign('section_id')->references('section_id')->on('sections')->cascadeOnUpdate()->cascadeOnDelete();
-                $table->foreign('subject_id')->references('subject_id')->on('subjects')->cascadeOnUpdate()->nullOnDelete();
-                $table->foreign('academic_term_id')->references('academic_term_id')->on('academic_terms')->cascadeOnUpdate()->nullOnDelete();
-                $table->foreign('instructor_id')->references('instructor_id')->on('instructors')->cascadeOnUpdate()->nullOnDelete();
-                $table->foreign('student_id')->references('student_id')->on('students')->cascadeOnUpdate()->cascadeOnDelete();
+                if (Schema::hasTable('sections')) {
+                    $table->foreign('section_id')->references('section_id')->on('sections')->cascadeOnUpdate()->cascadeOnDelete();
+                }
+
+                if (Schema::hasTable('subjects')) {
+                    $table->foreign('subject_id')->references('subject_id')->on('subjects')->cascadeOnUpdate()->nullOnDelete();
+                }
+
+                if (Schema::hasTable('academic_terms')) {
+                    $table->foreign('academic_term_id')->references('academic_term_id')->on('academic_terms')->cascadeOnUpdate()->nullOnDelete();
+                }
+
+                if (Schema::hasTable('instructors')) {
+                    $table->foreign('instructor_id')->references('instructor_id')->on('instructors')->cascadeOnUpdate()->nullOnDelete();
+                }
+
+                if (Schema::hasTable('students')) {
+                    $table->foreign('student_id')->references('student_id')->on('students')->cascadeOnUpdate()->cascadeOnDelete();
+                }
             });
         }
 
@@ -75,10 +89,21 @@ return new class extends Migration
                 $table->timestamps();
 
                 $table->index(['section_id', 'term']);
-                $table->foreign('section_id')->references('section_id')->on('sections')->cascadeOnUpdate()->cascadeOnDelete();
-                $table->foreign('subject_id')->references('subject_id')->on('subjects')->cascadeOnUpdate()->nullOnDelete();
-                $table->foreign('academic_term_id')->references('academic_term_id')->on('academic_terms')->cascadeOnUpdate()->nullOnDelete();
-                $table->foreign('instructor_id')->references('instructor_id')->on('instructors')->cascadeOnUpdate()->nullOnDelete();
+                if (Schema::hasTable('sections')) {
+                    $table->foreign('section_id')->references('section_id')->on('sections')->cascadeOnUpdate()->cascadeOnDelete();
+                }
+
+                if (Schema::hasTable('subjects')) {
+                    $table->foreign('subject_id')->references('subject_id')->on('subjects')->cascadeOnUpdate()->nullOnDelete();
+                }
+
+                if (Schema::hasTable('academic_terms')) {
+                    $table->foreign('academic_term_id')->references('academic_term_id')->on('academic_terms')->cascadeOnUpdate()->nullOnDelete();
+                }
+
+                if (Schema::hasTable('instructors')) {
+                    $table->foreign('instructor_id')->references('instructor_id')->on('instructors')->cascadeOnUpdate()->nullOnDelete();
+                }
             });
         }
 
@@ -95,7 +120,10 @@ return new class extends Migration
                 $table->unique(['attendance_id', 'student_id'], 'attendance_student_unique');
                 $table->index(['student_id', 'status']);
                 $table->foreign('attendance_id')->references('attendance_id')->on('attendances')->cascadeOnUpdate()->cascadeOnDelete();
-                $table->foreign('student_id')->references('student_id')->on('students')->cascadeOnUpdate()->cascadeOnDelete();
+
+                if (Schema::hasTable('students')) {
+                    $table->foreign('student_id')->references('student_id')->on('students')->cascadeOnUpdate()->cascadeOnDelete();
+                }
             });
         }
 
@@ -106,6 +134,12 @@ return new class extends Migration
 
     private function archiveLegacyAttendanceRecordsTable(): void
     {
+        if (DB::getDriverName() === 'sqlite') {
+            Schema::rename('attendance_records', 'attendance_records_legacy');
+
+            return;
+        }
+
         $foreignKeys = DB::table('information_schema.KEY_COLUMN_USAGE')
             ->where('TABLE_SCHEMA', DB::getDatabaseName())
             ->where('TABLE_NAME', 'attendance_records')

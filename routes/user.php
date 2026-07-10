@@ -3,7 +3,7 @@
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth'])->prefix('user')->group(function () {
+Route::middleware(['auth', 'role:administrator'])->prefix('user')->group(function () {
 
 
     // Activation/deactivation 

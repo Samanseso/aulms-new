@@ -13,35 +13,77 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Validation\Rule;
+use App\Http\Controllers\Concerns\HandlesImports;
+use App\Imports\CourseImport;
+use Maatwebsite\Excel\Facades\Excel;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class CourseController extends Controller
 {
+    use HandlesImports;
+
     public function index(Request $request)
     {
         $search = trim((string) $request->input('search', ''));
-        $branchId = $request->integer('branch');
-        $departmentId = $request->integer('department');
+        $branchId = $request->integer('branch_id') ?: $request->integer('branch');
+        $departmentId = $request->integer('department_id') ?: $request->integer('department');
 
-        $query = Course::with(['branch', 'department.branch'])->orderBy('name', 'asc');
+        $sortBy = $request->input('sort_by', 'created_at');
+        $sortDir = $request->input('sort_dir', 'desc');
+
+        $allowedSorts = ['name', 'code', 'created_at'];
+        if (!in_array($sortBy, $allowedSorts)) {
+            $sortBy = 'created_at';
+        }
+        $sortDir = in_array(strtolower($sortDir), ['asc', 'desc']) ? $sortDir : 'desc';
 
         if ($search !== '') {
-            $query->where(function ($inner) use ($search) {
-                $inner->where('name', 'like', "%{$search}%")
-                    ->orWhere('code', 'like', "%{$search}%");
-            });
+            $query = Course::search($search)
+                ->query(fn ($q) => $q->with(['branch', 'department.branch'])
+                    ->when($branchId, fn($q2) => $q2->where('courses.branch_id', $branchId))
+                    ->when($departmentId, fn($q2) => $q2->where('courses.department_id', $departmentId))
+                    ->orderBy("courses.{$sortBy}", $sortDir)
+                );
+        } else {
+            $query = Course::with(['branch', 'department.branch'])
+                ->when($branchId, fn($q2) => $q2->where('branch_id', $branchId))
+                ->when($departmentId, fn($q2) => $q2->where('department_id', $departmentId))
+                ->orderBy($sortBy, $sortDir);
         }
 
-        if ($branchId) {
-            $query->where('branch_id', $branchId);
-        }
-
-        if ($departmentId) {
-            $query->where('department_id', $departmentId);
-        }
+        $rows = min(max((int) $request->input('rows', 10), 1), 100);
 
         return Inertia::render('admin/academic/course', [
-            'courses'     => $query->paginate(10)->withQueryString(),
+            'courses'     => $query->paginate($rows)->withQueryString(),
             'branches'    => Branch::query()
+                ->with(['departments' => fn($q) => $q->orderBy('name')])
+                ->orderBy('name')
+                ->get(),
+            'departments' => Department::with('branch')->orderBy('name')->get(),
+        ]);
+    }
+
+    public function create()
+    {
+        return Inertia::render('admin/academic/course-form', [
+            'course' => null,
+            'branches' => Branch::query()
+                ->with(['departments' => fn($q) => $q->orderBy('name')])
+                ->orderBy('name')
+                ->get(),
+            'departments' => Department::with('branch')->orderBy('name')->get(),
+        ]);
+    }
+
+    public function edit(Course $course)
+    {
+        $course->load(['branch', 'department']);
+
+        return Inertia::render('admin/academic/course-form', [
+            'course' => $course,
+            'branches' => Branch::query()
                 ->with(['departments' => fn($q) => $q->orderBy('name')])
                 ->orderBy('name')
                 ->get(),
@@ -60,12 +102,7 @@ class CourseController extends Controller
 
         $course = Course::create($validated);
 
-        return redirect()->route('course.index')->with([
-            'modal_status'  => 'success',
-            'modal_action'  => 'create',
-            'modal_title'   => 'Create successful!',
-            'modal_message' => "Course {$course->name} was created successfully.",
-        ]);
+        return redirect()->route('course.index')->with($this->modalFlash('Course', 'create', "Course {$course->name} was created successfully."));
     }
 
     public function update(Request $request, Course $course): RedirectResponse
@@ -84,107 +121,35 @@ class CourseController extends Controller
 
         $course->update($validated);
 
-        return redirect()->route('course.index')->with([
-            'modal_status'  => 'success',
-            'modal_action'  => 'update',
-            'modal_title'   => 'Update successful!',
-            'modal_message' => "Course {$course->name} was updated successfully.",
-        ]);
+        return redirect()->route('course.index')->with($this->modalFlash('Course', 'update', "Course {$course->name} was updated successfully."));
     }
 
     public function destroy(Course $course): RedirectResponse
     {
         $course->delete();
 
-        return redirect()->route('course.index')->with([
-            'modal_status'  => 'success',
-            'modal_action'  => 'delete',
-            'modal_title'   => 'Delete successful!',
-            'modal_message' => "Course {$course->name} was deleted successfully.",
-        ]);
+        return redirect()->route('course.index')->with($this->modalFlash('Course', 'delete', "Course {$course->name} was deleted successfully."));
     }
 
 
-    public function show_subjects(Request $request, string $course_code)
+
+
+    public function import(Request $request): RedirectResponse
     {
-        $course = Course::where('code', $course_code)
-            ->with(['branch', 'department'])
-            ->firstOrFail();
-
-        $search = trim((string) $request->input('search', ''));
-        $semester = $request->input('semester');
-
-        $query = Subject::query()
-            ->with(['course.branch', 'course.department'])
-            ->where('course_id', $course->course_id)
-            ->orderBy('name', 'asc');
-
-        // SEARCH
-        if ($search !== '') {
-            $query->where(function ($inner) use ($search) {
-                $inner->where('name', 'like', "%{$search}%")
-                    ->orWhere('code', 'like', "%{$search}%");
-            });
-        }
-
-        // SEMESTER FILTER
-        if ($semester) {
-            $query->where('semester', $semester);
-        }
-
-        return Inertia::render('admin/academic/subject', [
-            'course'   => $course,
-            'subjects' => $query->paginate(10)->withQueryString(),
-        ]);
+        return $this->runImport(
+            $request,
+            new CourseImport,
+            CourseImport::importToDbMap(),
+            'Course import',
+            '/academic/course',
+            'course.index'
+        );
     }
 
-    public function show_sections(Request $request, string $course_code, string $subject_code)
+    public function export(Request $request)
     {
-        $course = Course::where('code', $course_code)
-            ->with(['branch', 'department'])
-            ->firstOrFail();
-        $subject = Subject::where('course_id', $course->course_id)
-            ->where('code', $subject_code)
-            ->firstOrFail();
-        $instructor = Instructor::where('branch_id', $course->branch_id)
-            ->orderBy('last_name')
-            ->orderBy('first_name')
-            ->get();
-
-
-        $search = trim((string) $request->input('search', ''));
-
-        $query = Section::query()
-            ->where('course_id', $course->course_id)
-            ->where('subject_id', $subject->subject_id)
-            ->with([
-                'course.branch',
-                'course.department',
-                'subject',
-                'instructor',
-                'enrollments',
-                'enrollments.student.course',
-                'enrollments.student.branch',
-            ])
-            ->orderBy('code', 'asc');
-
-        // SEARCH
-        if ($search !== '') {
-            $query->where(function ($inner) use ($search) {
-                $inner->where('code', 'like', "%{$search}%")
-                    ->orWhereHas('instructor', function ($instructorQuery) use ($search) {
-                        $instructorQuery->where('first_name', 'like', "%{$search}%")
-                            ->orWhere('last_name', 'like', "%{$search}%");
-                    });
-            });
-        }
-
-        return Inertia::render('admin/academic/section', [
-            'course'      => $course,
-            'subject'     => $subject,
-            'sections'    => $query->paginate(12)->withQueryString(),
-            'instructors' => $instructor,
-            'students'    => Student::with(['course:course_id,branch_id,name,code', 'branch:branch_id,name'])->orderBy('last_name')->get(),
-        ]);
+        $filters = $request->only(['search', 'branch_id', 'department_id']);
+        return Excel::download(new \App\Exports\CourseExport($filters), 'courses.xlsx');
     }
 }
+

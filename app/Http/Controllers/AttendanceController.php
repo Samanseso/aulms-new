@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AcademicTerm;
+use App\Models\Attendance;
 use App\Models\AttendanceRecord;
+use App\Models\Enrollment;
 use App\Models\Section;
-use App\Models\SchoolYear;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -18,173 +19,294 @@ class AttendanceController extends Controller
     private const TERMS = ['Preliminaries', 'Midterm', 'Semi-finals', 'Finals'];
     private const TERM_ORDER_SQL = "CASE term WHEN 'Preliminaries' THEN 1 WHEN 'Midterm' THEN 2 WHEN 'Semi-finals' THEN 3 WHEN 'Finals' THEN 4 ELSE 5 END";
     private const STUDENT_STATUSES = ['present', 'absent', 'late', 'excused'];
-    private const CLASS_STATUSES = ['scheduled', 'no_classes'];
+    private const EXCEPTION_STATUSES = ['absent', 'late', 'excused'];
 
     public function index(Request $request, Section $section): Response
     {
         $instructor = $this->instructorFor($request);
         $this->ensureSectionBelongsToInstructor($section, $instructor->instructor_id);
 
-        $section->load(['subject', 'course', 'enrollments.student']);
+        $section->load(['subject', 'course', 'enrollments.student.course']);
 
         return Inertia::render('instructor/attendance', [
             'section' => $section,
             'activeSection' => $this->activeSection($section),
             'sections' => $this->sectionsFor($instructor->instructor_id),
-            'students' => $section->enrollments->pluck('student')->filter()->values(),
-            'academicTerms' => $this->academicTerms(),
-            'attendanceRecords' => $section->attendanceRecords()
-                ->with(['academicTerm', 'student'])
-                ->orderByRaw(self::TERM_ORDER_SQL)
-                ->orderBy('meeting_at')
-                ->orderBy('attendance_no')
-                ->orderBy('record_type')
-                ->orderBy('student_id')
+            'students' => $this->studentsFor($section),
+            'attendances' => $this->attendanceQuery($section)
+                ->with(['records.student'])
                 ->get(),
         ]);
     }
 
-    public function updateScheduledClassStatus(Request $request, Section $section): RedirectResponse
+    public function create(Request $request, Section $section): Response
     {
         $instructor = $this->instructorFor($request);
         $this->ensureSectionBelongsToInstructor($section, $instructor->instructor_id);
 
-        $validated = $request->validate([
-            ...$this->scheduledMeetingRules(),
-            'class_status' => ['required', 'string', Rule::in(self::CLASS_STATUSES)],
-            'no_class_reason' => ['nullable', 'required_if:class_status,no_classes', 'string', 'max:1000'],
+        $section->load(['subject', 'course', 'enrollments.student.course']);
+
+        return Inertia::render('instructor/attendance-form', [
+            'section' => $section,
+            'activeSection' => $this->activeSection($section),
+            'sections' => $this->sectionsFor($instructor->instructor_id),
+            'students' => $this->studentsFor($section),
+            'nextAttendanceNo' => ((int) $section->attendances()->max('attendance_no')) + 1,
         ]);
-
-        if ($validated['class_status'] === 'scheduled') {
-            $this->classRecordQuery($section, $validated)->delete();
-
-            return back()->with($this->modalFlash('Attendance', 'update', 'Scheduled class status was restored successfully.'));
-        }
-
-        AttendanceRecord::updateOrCreate(
-            $this->recordIdentity($section, $validated, 'class'),
-            [
-                ...$this->meetingAttributes($section, $instructor->instructor_id, $validated),
-                'student_id' => null,
-                'record_type' => 'class',
-                'status' => 'no_classes',
-                'remarks' => null,
-                'no_class_reason' => $validated['no_class_reason'],
-                'checked_at' => null,
-                'no_class_flagged_at' => now(),
-            ]
-        );
-
-        return back()->with($this->modalFlash('Attendance', 'update', 'Class meeting was marked as no classes successfully.'));
     }
 
-    public function markScheduledStudent(Request $request, Section $section): RedirectResponse
+    public function store(Request $request, Section $section): RedirectResponse
     {
         $instructor = $this->instructorFor($request);
         $this->ensureSectionBelongsToInstructor($section, $instructor->instructor_id);
 
+        $section->load(['enrollments']);
+
         $validated = $request->validate([
-            ...$this->scheduledMeetingRules(),
-            'student_id' => ['required', 'integer', 'exists:students,student_id'],
-            'status' => ['required', 'string', Rule::in(self::STUDENT_STATUSES)],
-            'remarks' => ['nullable', 'string', 'max:1000'],
-        ]);
-
-        $section->loadMissing('enrollments');
-
-        abort_unless(
-            $section->enrollments->contains(
-                fn ($enrollment) => (int) $enrollment->student_id === (int) $validated['student_id']
-            ),
-            404
-        );
-
-        abort_if(
-            $this->classRecordQuery($section, $validated)->where('status', 'no_classes')->exists(),
-            422,
-            'This class meeting is marked as no classes.'
-        );
-
-        AttendanceRecord::updateOrCreate(
-            $this->recordIdentity($section, $validated, 'student:'.$validated['student_id']),
-            [
-                ...$this->meetingAttributes($section, $instructor->instructor_id, $validated),
-                'student_id' => $validated['student_id'],
-                'record_type' => 'student',
-                'status' => $validated['status'],
-                'remarks' => $validated['remarks'] ?? null,
-                'no_class_reason' => null,
-                'checked_at' => now(),
-                'no_class_flagged_at' => null,
-            ]
-        );
-
-        return back();  
-    }
-
-    private function scheduledMeetingRules(): array
-    {
-        return [
-            'academic_term_id' => ['nullable', 'integer', 'exists:academic_terms,academic_term_id'],
             'term' => ['required', 'string', Rule::in(self::TERMS)],
-            'attendance_no' => ['required', 'integer', 'min:1'],
-            'meeting_at' => ['required', 'date'],
-            'meeting_ends_at' => ['nullable', 'date'],
-        ];
-    }
+            'meeting_date' => ['required', 'date'],
+            'meeting_time' => ['nullable', 'date_format:H:i'],
+            'title' => ['nullable', 'string', 'max:255'],
+            'records' => ['nullable', 'array'],
+            'records.*.student_id' => ['required', 'integer', 'exists:students,student_id'],
+            'records.*.status' => ['required', 'string', Rule::in(self::STUDENT_STATUSES)],
+            'records.*.remarks' => ['nullable', 'string', 'max:1000'],
+        ]);
 
-    private function recordIdentity(Section $section, array $validated, string $recordKey): array
-    {
-        return [
+        $meetingAt = Carbon::parse($validated['meeting_date'].' '.(($validated['meeting_time'] ?? null) ?: '00:00'))->seconds(0);
+        $meetingKey = $meetingAt->toDateTimeString();
+        $exceptionRecords = collect($validated['records'] ?? [])
+            ->filter(fn ($record) => in_array($record['status'], self::EXCEPTION_STATUSES, true))
+            ->values();
+
+        $eligibleStudentIds = $section->enrollments
+            ->filter(fn (Enrollment $enrollment) => $this->enrollmentActiveOn($enrollment, $meetingAt))
+            ->pluck('student_id')
+            ->map(fn ($studentId) => (int) $studentId);
+
+        $submittedStudentIds = $exceptionRecords
+            ->pluck('student_id')
+            ->map(fn ($studentId) => (int) $studentId);
+
+        abort_if($submittedStudentIds->diff($eligibleStudentIds)->isNotEmpty(), 404);
+
+        DB::transaction(function () use ($section, $instructor, $validated, $meetingKey, $exceptionRecords) {
+            $attendance = Attendance::query()
+                ->where('section_id', $section->section_id)
+                ->where('meeting_at', $meetingKey)
+                ->first();
+
+            $attendanceNo = $attendance?->attendance_no ?? (((int) Attendance::query()
+                ->where('section_id', $section->section_id)
+                ->max('attendance_no')) + 1);
+
+            $attendance = Attendance::updateOrCreate(
+                [
+                    'section_id' => $section->section_id,
+                    'meeting_at' => $meetingKey,
+                ],
+                [
+                    'subject_id' => $section->subject_id,
+                    'academic_term_id' => null,
+                    'instructor_id' => $instructor->instructor_id,
+                    'term' => $validated['term'],
+                    'attendance_no' => $attendanceNo,
+                    'title' => $validated['title'] ?: 'Attendance #'.$attendanceNo,
+                    'meeting_ends_at' => null,
+                    'notes' => null,
+                    'status' => 'published',
+                ]
+            );
+
+            AttendanceRecord::withTrashed()
+                ->where('attendance_id', $attendance->attendance_id)
+                ->forceDelete();
+
+            foreach ($exceptionRecords as $record) {
+                AttendanceRecord::create([
+                    'attendance_id' => $attendance->attendance_id,
+                    'student_id' => $record['student_id'],
+                    'status' => $record['status'],
+                    'remarks' => $record['remarks'] ?? null,
+                    'checked_at' => now(),
+                ]);
+            }
+        });
+
+        $this->audit('attendance.created', null, [
             'section_id' => $section->section_id,
-            'meeting_at' => Carbon::parse($validated['meeting_at'])->toDateTimeString(),
-            'record_key' => $recordKey,
-        ];
+            'meeting_at' => $meetingKey,
+        ]);
+
+        return redirect()
+            ->route('instructor.classes.attendance', ['section' => $section->section_id])
+            ->with($this->modalFlash('Attendance', 'create', 'Attendance was recorded successfully.'));
     }
 
-    private function meetingAttributes(Section $section, int $instructorId, array $validated): array
+    public function edit(Request $request, Section $section, Attendance $attendance): Response
     {
-        return [
+        $instructor = $this->instructorFor($request);
+        $this->ensureSectionBelongsToInstructor($section, $instructor->instructor_id);
+        abort_unless((int) $attendance->section_id === (int) $section->section_id, 404);
+
+        $section->load(['subject', 'course', 'enrollments.student.course']);
+        $attendance->load(['records']);
+
+        $meetingAt = Carbon::parse($attendance->meeting_at);
+        $meetingDate = $meetingAt->toDateString();
+        $meetingTime = $meetingAt->format('H:i');
+
+        return Inertia::render('instructor/attendance-form', [
+            'section' => $section,
+            'activeSection' => $this->activeSection($section),
+            'sections' => $this->sectionsFor($instructor->instructor_id),
+            'students' => $this->studentsFor($section),
+            'attendance' => [
+                'attendance_id' => $attendance->attendance_id,
+                'term' => $attendance->term,
+                'meeting_date' => $meetingDate,
+                'meeting_time' => $meetingTime,
+                'title' => $attendance->title,
+                'records' => $attendance->records->map(fn($record) => [
+                    'student_id' => $record->student_id,
+                    'status' => $record->status,
+                    'remarks' => $record->remarks ?? '',
+                ])->toArray(),
+            ],
+            'nextAttendanceNo' => $attendance->attendance_no,
+        ]);
+    }
+
+    public function update(Request $request, Section $section, Attendance $attendance): RedirectResponse
+    {
+        $instructor = $this->instructorFor($request);
+        $this->ensureSectionBelongsToInstructor($section, $instructor->instructor_id);
+        abort_unless((int) $attendance->section_id === (int) $section->section_id, 404);
+
+        $section->load(['enrollments']);
+
+        $validated = $request->validate([
+            'term' => ['required', 'string', Rule::in(self::TERMS)],
+            'meeting_date' => ['required', 'date'],
+            'meeting_time' => ['nullable', 'date_format:H:i'],
+            'title' => ['nullable', 'string', 'max:255'],
+            'records' => ['nullable', 'array'],
+            'records.*.student_id' => ['required', 'integer', 'exists:students,student_id'],
+            'records.*.status' => ['required', 'string', Rule::in(self::STUDENT_STATUSES)],
+            'records.*.remarks' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $meetingAt = Carbon::parse($validated['meeting_date'].' '.(($validated['meeting_time'] ?? null) ?: '00:00'))->seconds(0);
+        $meetingKey = $meetingAt->toDateTimeString();
+        $exceptionRecords = collect($validated['records'] ?? [])
+            ->filter(fn ($record) => in_array($record['status'], self::EXCEPTION_STATUSES, true))
+            ->values();
+
+        $eligibleStudentIds = $section->enrollments
+            ->filter(fn (Enrollment $enrollment) => $this->enrollmentActiveOn($enrollment, $meetingAt))
+            ->pluck('student_id')
+            ->map(fn ($studentId) => (int) $studentId);
+
+        $submittedStudentIds = $exceptionRecords
+            ->pluck('student_id')
+            ->map(fn ($studentId) => (int) $studentId);
+
+        abort_if($submittedStudentIds->diff($eligibleStudentIds)->isNotEmpty(), 404);
+
+        DB::transaction(function () use ($attendance, $validated, $meetingKey, $exceptionRecords) {
+            $attendance->update([
+                'meeting_at' => $meetingKey,
+                'term' => $validated['term'],
+                'title' => $validated['title'] ?: 'Attendance #'.$attendance->attendance_no,
+            ]);
+
+            AttendanceRecord::withTrashed()
+                ->where('attendance_id', $attendance->attendance_id)
+                ->forceDelete();
+
+            foreach ($exceptionRecords as $record) {
+                AttendanceRecord::create([
+                    'attendance_id' => $attendance->attendance_id,
+                    'student_id' => $record['student_id'],
+                    'status' => $record['status'],
+                    'remarks' => $record['remarks'] ?? null,
+                    'checked_at' => now(),
+                ]);
+            }
+        });
+
+        $this->audit('attendance.updated', $attendance);
+
+        return redirect()
+            ->route('instructor.classes.attendance', ['section' => $section->section_id])
+            ->with($this->modalFlash('Attendance', 'update', 'Attendance was updated successfully.'));
+    }
+
+    public function destroy(Request $request, Section $section, Attendance $attendance): RedirectResponse
+    {
+        $instructor = $this->instructorFor($request);
+        $this->ensureSectionBelongsToInstructor($section, $instructor->instructor_id);
+        abort_unless((int) $attendance->section_id === (int) $section->section_id, 404);
+
+        DB::transaction(function () use ($attendance) {
+            AttendanceRecord::query()
+                ->where('attendance_id', $attendance->attendance_id)
+                ->delete();
+
+            $attendance->delete();
+        });
+
+        $this->audit('attendance.deleted', null, [
             'section_id' => $section->section_id,
-            'subject_id' => $section->subject_id,
-            'academic_term_id' => $validated['academic_term_id'] ?? null,
-            'instructor_id' => $instructorId,
-            'term' => $validated['term'],
-            'attendance_no' => $validated['attendance_no'],
-            'meeting_at' => Carbon::parse($validated['meeting_at'])->toDateTimeString(),
-            'meeting_ends_at' => isset($validated['meeting_ends_at']) && $validated['meeting_ends_at']
-                ? Carbon::parse($validated['meeting_ends_at'])->toDateTimeString()
-                : null,
-        ];
+            'attendance_title' => $attendance->title ?? 'N/A',
+        ]);
+
+        return redirect()
+            ->route('instructor.classes.attendance', ['section' => $section->section_id])
+            ->with($this->modalFlash('Attendance', 'delete', 'Attendance session was deleted successfully.'));
     }
 
-    private function classRecordQuery(Section $section, array $validated)
+    private function attendanceQuery(Section $section)
     {
-        return AttendanceRecord::query()
-            ->where($this->recordIdentity($section, $validated, 'class'));
+        return $section->attendances()
+            ->orderByRaw(self::TERM_ORDER_SQL)
+            ->orderBy('meeting_at')
+            ->orderBy('attendance_no');
     }
 
-    private function academicTerms()
+    private function studentsFor(Section $section)
     {
-        $schoolYear = SchoolYear::query()
-            ->where('is_active', true)
-            ->orderByDesc('start_year')
-            ->first();
+        return $section->enrollments
+            ->filter(fn (Enrollment $enrollment) => $enrollment->student)
+            ->sortBy([
+                fn (Enrollment $enrollment) => $enrollment->student->last_name,
+                fn (Enrollment $enrollment) => $enrollment->student->first_name,
+            ])
+            ->map(function (Enrollment $enrollment) {
+                return [
+                    ...$enrollment->student->toArray(),
+                    'enrollment' => [
+                        'enrollment_id' => $enrollment->enrollment_id,
+                        'status' => $enrollment->status,
+                        'enrolled_at' => $enrollment->enrolled_at,
+                        'dropped_at' => $enrollment->dropped_at,
+                    ],
+                ];
+            })
+            ->values();
+    }
 
-        $schoolYear ??= SchoolYear::query()
-            ->where('start_year', 2026)
-            ->where('end_year', 2027)
-            ->first();
+    private function enrollmentActiveOn(Enrollment $enrollment, Carbon $meetingAt): bool
+    {
+        $enrolledAt = $enrollment->enrolled_at
+            ? Carbon::parse($enrollment->enrolled_at)->startOfDay()
+            : null;
+        $droppedAt = $enrollment->dropped_at
+            ? Carbon::parse($enrollment->dropped_at)->endOfDay()
+            : null;
 
-        if (! $schoolYear) {
-            return collect();
-        }
-
-        return AcademicTerm::query()
-            ->with('termsCalendar')
-            ->where('school_year_id', $schoolYear->school_year_id)
-            ->orderByRaw("CASE code WHEN 'first' THEN 1 WHEN 'second' THEN 2 WHEN 'summer' THEN 3 ELSE 4 END")
-            ->get();
+        return (! $enrolledAt || $enrolledAt->lte($meetingAt))
+            && (! $droppedAt || $droppedAt->gte($meetingAt));
     }
 
     private function instructorFor(Request $request)
@@ -209,6 +331,12 @@ class AttendanceController extends Controller
     {
         return Section::query()
             ->where('instructor_id', $instructorId)
+            ->when(\App\Models\SchoolYear::activeId(), function ($query, $activeSchoolYearId) {
+                $query->where(function ($sub) use ($activeSchoolYearId) {
+                    $sub->where('school_year_id', $activeSchoolYearId)
+                        ->orWhereNull('school_year_id');
+                });
+            })
             ->with(['subject', 'course'])
             ->orderBy('code')
             ->get();

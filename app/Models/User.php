@@ -10,10 +10,12 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 
+use Laravel\Scout\Searchable;
+
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable, SoftDeletes;
+    use HasFactory, Notifiable, Searchable, SoftDeletes;
 
     /**
      * The attributes that are mass assignable.
@@ -25,9 +27,9 @@ class User extends Authenticatable
     protected $primaryKey = 'user_id';
 
     protected $fillable = [
-        'user_id',
         'name',
         'email',
+        'avatar',
         'role',
         'status',
         'password',
@@ -57,6 +59,25 @@ class User extends Authenticatable
         ];
     }
 
+    protected function avatar(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::make(
+            get: fn (?string $value) => $value
+                ? (str_starts_with($value, 'http') ? $value : '/storage/' . $value)
+                : null
+        );
+    }
+
+    public function toSearchableArray(): array
+    {
+        return [
+            'user_id' => $this->user_id,
+            'name' => $this->name,
+            'email' => $this->email,
+            'status' => $this->status,
+        ];
+    }
+
     public function studentProfile(): HasOne
     {
         return $this->hasOne(Student::class, 'user_id', 'user_id');
@@ -73,13 +94,14 @@ class User extends Authenticatable
             return null;
         }
 
+        // Resolve by user_id first (authoritative FK), then fall back to email
         $profile = Instructor::query()
-            ->where('email', $this->email)
+            ->where('user_id', $this->getKey())
             ->first();
 
         if (!$profile) {
             $profile = Instructor::query()
-                ->where('user_id', $this->getKey())
+                ->where('email', $this->email)
                 ->first();
         }
 
@@ -151,7 +173,4 @@ class User extends Authenticatable
         return $this->hasRole('student');
     }
 
-    public function instructor() {
-        return $this->hasOne(Instructor::class, 'user_id');
-    }
 }

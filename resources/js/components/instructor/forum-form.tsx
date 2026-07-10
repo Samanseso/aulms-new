@@ -1,6 +1,7 @@
 import ForumTopicController from '@/actions/App/Http/Controllers/ForumTopicController';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import type { ForumTopic, Section } from '@/types';
 import { Form, Link } from '@inertiajs/react';
@@ -27,7 +28,12 @@ export function ForumForm({ section, forumTopic }: ForumFormProps) {
     const routeDef = forumTopic ? ForumTopicController.update(forumTopic.forum_topic_id) : ForumTopicController.store();
 
     return (
-        <Form action={routeDef.url} method={routeDef.method} options={{ preserveScroll: true }} className="relative min-h-[720px] rounded-sm bg-white shadow-sm">
+        <Form
+            action={routeDef.url}
+            method={routeDef.method}
+            options={{ preserveScroll: true }}
+            className="relative min-h-[720px] rounded-sm bg-white shadow-sm dark:bg-neutral-900 dark:shadow-neutral-950/30"
+        >
             {({ processing, errors }) => (
                 <>
                     <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
@@ -66,13 +72,13 @@ export function ForumForm({ section, forumTopic }: ForumFormProps) {
                                 <label className="text-xs font-medium text-slate-500">
                                     Topic no. <span className="text-red">*</span>
                                 </label>
-                                <input
+                                <Input
                                     name="topic_no"
                                     type="number"
                                     min={1}
                                     defaultValue={forumTopic?.topic_no ? String(forumTopic.topic_no) : ''}
                                     placeholder="Topic 1"
-                                    className="focus:border-blue focus:ring-blue/15 mt-1 h-10 w-full rounded-sm border border-slate-200 px-3 text-sm outline-none focus:ring-2"
+                                    className="focus-within:ring-blue/15 mt-1 h-10 w-full rounded-sm border-slate-200 shadow-none"
                                 />
                                 <InputError message={errors.topic_no} />
                             </div>
@@ -84,11 +90,11 @@ export function ForumForm({ section, forumTopic }: ForumFormProps) {
                                     <CalendarDays className="size-3.5" />
                                     Post Date
                                 </label>
-                                <input
+                                <Input
                                     name="posted_at"
                                     type="datetime-local"
                                     defaultValue={toDateTimeLocal(forumTopic?.posted_at)}
-                                    className="focus:border-blue focus:ring-blue/15 mt-1 h-10 w-full rounded-sm border border-slate-200 px-3 text-sm outline-none focus:ring-2"
+                                    className="focus-within:ring-blue/15 mt-1 h-10 w-full rounded-sm border-slate-200 shadow-none"
                                 />
                                 <InputError message={errors.posted_at} />
                             </div>
@@ -98,11 +104,11 @@ export function ForumForm({ section, forumTopic }: ForumFormProps) {
                                     <CalendarDays className="size-3.5" />
                                     Close Date
                                 </label>
-                                <input
+                                <Input
                                     name="closes_at"
                                     type="datetime-local"
                                     defaultValue={toDateTimeLocal(forumTopic?.closes_at)}
-                                    className="focus:border-blue focus:ring-blue/15 mt-1 h-10 w-full rounded-sm border border-slate-200 px-3 text-sm outline-none focus:ring-2"
+                                    className="focus-within:ring-blue/15 mt-1 h-10 w-full rounded-sm border-slate-200 shadow-none"
                                 />
                                 <InputError message={errors.closes_at} />
                             </div>
@@ -130,11 +136,11 @@ export function ForumForm({ section, forumTopic }: ForumFormProps) {
                             <label className="text-xs font-medium text-slate-500">
                                 Title <span className="text-red">*</span>
                             </label>
-                            <input
+                            <Input
                                 name="title"
                                 defaultValue={forumTopic?.title ?? ''}
                                 placeholder="Discussion topic"
-                                className="focus:border-blue focus:ring-blue/15 mt-1 h-10 w-full rounded-sm border border-slate-200 px-3 text-sm outline-none focus:ring-2"
+                                className="focus-within:ring-blue/15 mt-1 h-10 w-full rounded-sm border-slate-200 shadow-none"
                             />
                             <InputError message={errors.title} />
                         </div>
@@ -174,9 +180,7 @@ export function ForumForm({ section, forumTopic }: ForumFormProps) {
                             Submit
                         </Button>
                         <Button type="button" variant="secondary" asChild>
-                            <Link href={route("instructor.classes.forum", { section: section.section_id })}>
-                                Cancel
-                            </Link>
+                            <Link href={route('instructor.classes.forum', { section: section.section_id })}>Cancel</Link>
                         </Button>
                     </div>
                 </>

@@ -1,4 +1,3 @@
-import AppLogoIcon from '@/components/app-logo-icon';
 import { Link } from '@inertiajs/react';
 
 interface AuthLayoutProps {
@@ -10,19 +9,19 @@ interface AuthLayoutProps {
 
 export default function AuthSimpleLayout({ children, title, description }: AuthLayoutProps) {
     return (
-        <div className="bg-background flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
-            <div className="w-full max-w-sm">
-                <div className="flex flex-col gap-8">
-                    <div className="flex flex-col items-center gap-4">
+        <div className="bg-background flex min-h-screen flex-col items-center justify-center gap-6 lg:p-10">
+            <div className="h-screen w-full max-w-md bg-white p-5 shadow lg:h-fit lg:rounded-xl">
+                <div className="flex flex-col gap-6">
+                    <div className="flex flex-col items-center">
                         <Link href={route('home')} className="flex flex-col items-center gap-2 font-medium">
-                            <div className="mb-1 flex h-9 w-9 items-center justify-center rounded-md">
-                                <AppLogoIcon className="size-9 fill-current text-[var(--foreground)] dark:text-white" />
+                            <div className="flex h-30 w-30 items-center justify-center rounded-md">
+                                <img src="/assets/images/aulogo.png" alt="AU Logo" />
                             </div>
-                            <span className="sr-only">{title}</span>
                         </Link>
 
-                        <div className="space-y-2 text-center">
-                            <h1 className="text-xl font-medium">{title}</h1>
+                        <h1 className="mt-1 mb-6 text-3xl font-bold text-slate-900">aulms</h1>
+
+                        <div className="text-center">
                             <p className="text-muted-foreground text-center text-sm">{description}</p>
                         </div>
                     </div>

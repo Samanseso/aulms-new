@@ -1,22 +1,19 @@
-import { Pagination, Course, Branch, Department } from "@/types";
-import { router, usePage } from "@inertiajs/react";
-import { Button } from "./ui/button";
-import { useCallback, useEffect, useState } from "react";
-import { Plus, Search, Trash, X } from "lucide-react";
-import { TablePagination } from "./table-pagination";
-import { Input } from "./ui/input";
-import { CourseTable } from "./course-table";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import CreateCourseModal from "./create-course-modal";
+import { useModal } from '@/components/context/modal-context';
+import { Branch, Course, Department, Pagination } from '@/types';
+import { Link, router, usePage } from '@inertiajs/react';
+import { FileUp, Plus, Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CourseTable } from './course-table';
+import { EmptyTableState } from './empty-table-state';
+import { Import } from './import';
+import { TablePagination } from './table-pagination';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import UnifiedFilterAndSort from './UnifiedFilterAndSort';
 
 type Filter = { property: string; value: string };
 
-const columns = [
-    "Course Code",
-    "Course Name",
-    "Branch",
-    "Department",
-];
+const columns = ['Course Code', 'Course Name', 'Branch', 'Department'];
 
 export default function CourseList() {
     const { props } = usePage<{
@@ -25,95 +22,123 @@ export default function CourseList() {
         departments: Department[];
     }>();
 
-    const [openCreate, setOpenCreate] = useState(false);
-    const [editCourse, setEditCourse] = useState<Course | undefined>(undefined);
-
     const [courses, setCourses] = useState(props.courses.data);
-    const [searchInput, setSearchInput] = useState("");
     const [selectedData, setSelectedData] = useState<number[]>([]);
+    const [importOpen, setImportOpen] = useState(false);
 
     const params = new URLSearchParams(window.location.search);
-    const initialFilters: Filter[] = Array.from(params.entries()).map(
-        ([property, value]) => ({ property, value })
-    );
+    const initialFilters: Filter[] = Array.from(params.entries()).map(([property, value]) => ({ property, value }));
 
     const [filter, setFilter] = useState<Filter[]>(initialFilters);
+    const [searchInput, setSearchInput] = useState(initialFilters.find((item) => item.property === 'search')?.value ?? '');
+    const [rowsInput, setRowsInput] = useState(props.courses.per_page.toString());
+    const { createModal } = useModal();
 
+    const activeFilters = useMemo(() => {
+        const params = new URLSearchParams(window.location.search);
+        return Object.fromEntries(params.entries());
+    }, [props.courses]);
 
-    useEffect(() => {
-        if (!openCreate) {
-            setEditCourse(undefined);
-        }
-    }, [openCreate])
+    const filters = useMemo(
+        () => [
+            {
+                name: 'Branch',
+                property: 'branch_id',
+                options: (props.branches || []).map((b) => ({ label: b.name, value: b.branch_id.toString() })),
+            },
+            {
+                name: 'Department',
+                property: 'department_id',
+                placeholder: 'Select branch first',
+                disabled: (params: Record<string, string>) => !params.branch_id,
+                options: (params: Record<string, string>) => {
+                    const branchId = params.branch_id;
+                    if (!branchId) return [];
+                    return (props.departments || [])
+                        .filter((d) => String(d.branch_id) === branchId)
+                        .map((d) => ({ label: d.name, value: d.department_id.toString() }));
+                },
+            },
+        ],
+        [props.branches, props.departments],
+    );
+
+    const sortOptions = useMemo(
+        () => [
+            { label: 'Date Created', value: 'created_at' },
+            { label: 'Course Name', value: 'name' },
+            { label: 'Course Code', value: 'code' },
+        ],
+        [],
+    );
 
     useEffect(() => {
         setCourses(props.courses.data);
     }, [props.courses]);
 
     const applyFilters = useCallback((nextFilters: Filter[]) => {
-        const params = nextFilters.reduce((acc, curr) => {
-            acc[curr.property] = curr.value;
-            return acc;
-        }, {} as Record<string, string>);
+        const query = nextFilters.reduce(
+            (acc, curr) => {
+                acc[curr.property] = curr.value;
+                return acc;
+            },
+            {} as Record<string, string>,
+        );
 
-        router.get(route("course.index"), params, {
+        router.get(route('course.index'), query, {
             preserveState: true,
             preserveScroll: true,
         });
     }, []);
 
-    const setOrRemoveParameter = (property: string, value?: string) => {
-        const next =
-            value === undefined || value === "none"
-                ? filter.filter((item) => item.property !== property)
-                : [
-                    ...filter.filter((item) => item.property !== property),
-                    { property, value },
-                ];
+    const commitFilters = (nextFilters: Filter[]) => {
+        const pageRemoved = nextFilters.filter((item) => item.property !== 'page');
 
-        const pageRemoved = next.filter((item) => item.property !== "page");
-
-        setFilter(next);
+        setFilter(pageRemoved);
         applyFilters(pageRemoved);
     };
 
     const handleSearch = () => {
-        setOrRemoveParameter("search", searchInput || undefined);
+        const next =
+            searchInput.trim() === ''
+                ? filter.filter((item) => item.property !== 'search' && item.property !== 'page')
+                : [
+                      ...filter.filter((item) => item.property !== 'search' && item.property !== 'page'),
+                      { property: 'search', value: searchInput.trim() },
+                  ];
+
+        commitFilters(next);
     };
 
-    const handleBranchChange = (value: string) => {
-        setOrRemoveParameter("branch", value);
-    };
+    const handleRowsInputChange = () => {
+        const n = parseInt(rowsInput);
+        if (Number.isNaN(n) || n < 1 || n > 99) {
+            createModal({
+                status: 'error',
+                action: 'get',
+                title: 'Invalid Rows',
+                message: 'Rows should be from 1 - 99 only',
+            });
+            return;
+        }
 
-    const handleDepartmentChange = (value: string) => {
-        setOrRemoveParameter("department", value);
+        const next = [...filter.filter((item) => item.property !== 'rows' && item.property !== 'page'), { property: 'rows', value: n.toString() }];
+        commitFilters(next);
     };
 
     return (
-        <div className="m-4 bg-white shadow rounded-lg h-full overflow-hidden">
-
-            {openCreate &&
-                <CreateCourseModal
-                    branches={props.branches}
-                    departments={props.departments}
-                    setOpen={setOpenCreate}
-                    course={editCourse ?? undefined}
-                    editMode={editCourse != undefined}
-                />
-            }
-
+        <div className="m-4 h-full overflow-hidden rounded-lg bg-white shadow dark:bg-neutral-900 dark:shadow-neutral-950/30">
             {/* HEADER */}
-            <div className="flex justify-between items-center py-3 px-5 my-3">
-
+            <div className="my-3 flex items-center justify-between px-5 py-3">
                 <div className="flex items-center gap-2">
-
                     {/* SEARCH */}
                     <Input
                         startIcon={<Search size={18} />}
                         placeholder="Search courses..."
+                        value={searchInput}
                         onChange={(e) => setSearchInput(e.target.value)}
                         onKeyDown={(e) => {
-                            if (e.key === "Enter") {
+                            if (e.key === 'Enter') {
                                 e.preventDefault();
                                 handleSearch();
                             }
@@ -121,102 +146,62 @@ export default function CourseList() {
                         className="w-60"
                     />
 
-                    {/* BRANCH */}
-                    <Select
-                        defaultValue={
-                            filter.find((i) => i.property === "branch")?.value ||
-                            ""
-                        }
-                        onValueChange={handleBranchChange}
-                    >
-                        <SelectTrigger className="w-40">
-                            <SelectValue placeholder="Branch" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {filter.find((i) => i.property === "branch")?.value ? (
-                                <SelectItem value="none" className="text-red">
-                                    Reset
-                                </SelectItem>
-                            ) : (
-                                <SelectItem value="none" className="hidden">
-                                    Branch
-                                </SelectItem>
-                            )}
+                    <UnifiedFilterAndSort
+                        filters={filters}
+                        sortOptions={sortOptions}
+                        activeFilters={activeFilters}
+                        onApply={(params) => {
+                            const next = Object.entries(params).map(([property, value]) => ({ property, value }));
+                            setFilter(next);
+                            applyFilters(next);
+                        }}
+                    />
 
-                            {props.branches.map((b) => (
-                                <SelectItem
-                                    key={b.branch_id}
-                                    value={b.branch_id.toString()}
-                                >
-                                    {b.name}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-
-                    {/* DEPARTMENT */}
-                    <Select
-                        defaultValue={
-                            filter.find((i) => i.property === "department")?.value ||
-                            ""
-                        }
-                        onValueChange={handleDepartmentChange}
-                    >
-                        <SelectTrigger className="w-40">
-                            <SelectValue placeholder="Department" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {filter.find((i) => i.property === "department")?.value ? (
-                                <SelectItem value="none" className="text-red">
-                                    Reset
-                                </SelectItem>
-                            ) : (
-                                <SelectItem value="none" className="hidden">
-                                    Department
-                                </SelectItem>
-                            )}
-
-                            {props.departments.map((d) => (
-                                <SelectItem
-                                    key={d.department_id}
-                                    value={d.department_id.toString()}
-                                >
-                                    {d.name}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                    {/* ROWS */}
+                    <Input
+                        prefix="Show"
+                        suffix="rows"
+                        type="number"
+                        className="w-32"
+                        defaultValue={props.courses.per_page}
+                        onChange={(e) => setRowsInput(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleRowsInputChange();
+                            }
+                        }}
+                    />
                 </div>
 
                 {/* ADD BUTTON */}
-                <Button onClick={() => setOpenCreate(true)}>
-                    <Plus className="size-4" />
-                    Add Course
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
+                        <FileUp className="size-4" /> Import
+                    </Button>
+                    <Button asChild>
+                        <Link href={route('course.create')}>
+                            <Plus className="size-4" />
+                            Add Course
+                        </Link>
+                    </Button>
+                </div>
             </div>
+
+            <Import open={importOpen} setOpen={setImportOpen} entityLabel="Courses" importAction={{ url: route('course.import'), method: 'post' }} />
 
             {/* TABLE */}
             {courses.length > 0 ? (
-                <CourseTable
-                    courses={courses}
-                    columns={columns}
-                    selectedData={selectedData}
-                    setSelectedData={setSelectedData}
-                    setOpenCreateModal={setOpenCreate}
-                    setEditCourse={setEditCourse}
-                />
+                <CourseTable courses={courses} columns={columns} selectedData={selectedData} setSelectedData={setSelectedData} />
             ) : (
-                <div className="px-5 py-10 text-center text-sm text-slate-500">
-                    No courses found yet.
-                </div>
+                <EmptyTableState message="No courses found yet." className="mx-5" />
             )}
 
             {/* PAGINATION */}
             {props.courses.data.length > 0 && (
-                <div className="flex w-full h-10 justify-between items-center px-5 mt-4">
+                <div className="mt-4 flex h-10 w-full items-center justify-between px-5">
                     <p className="text-sm">
-                        Showing {props.courses.from} to {props.courses.to} out of{" "}
-                        {props.courses.total} entries
+                        Showing {props.courses.from} to {props.courses.to} out of {props.courses.total} entries
                     </p>
                     <TablePagination data={props.courses} />
                 </div>

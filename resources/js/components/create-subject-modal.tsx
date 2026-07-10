@@ -17,17 +17,13 @@ interface CreateSubjectModalProps {
 }
 
 export default function CreateSubjectModal({ course, setOpen, subject = undefined, editMode = false }: CreateSubjectModalProps) {
-
-
-    const action = editMode
-        ? route('subject.update', subject?.subject_id || 0)
-        : route('subject.store');
+    const action = editMode ? route('subject.update', subject?.subject_id || 0) : route('subject.store');
 
     const method = editMode ? 'put' : 'post';
 
     return (
         <Dialog open={true} onOpenChange={setOpen}>
-            <DialogContent className="bg-white lg:max-w-xl">
+            <DialogContent className="bg-card lg:max-w-xl">
                 <DialogTitle>{editMode ? 'Edit Subject' : 'Create Subject'}</DialogTitle>
                 <DialogDescription>
                     {editMode ? 'Update the details of the subject.' : 'Fill in the details to create a new subject.'}
@@ -37,21 +33,19 @@ export default function CreateSubjectModal({ course, setOpen, subject = undefine
                     {({ processing, errors }) => (
                         <>
                             <div className="mt-5 mb-10 flex flex-col gap-4">
-                                {editMode && subject && (
-                                    <input type="hidden" name="subject_id" value={subject.subject_id} />
-                                )}
+                                {editMode && subject && <input type="hidden" name="subject_id" value={subject.subject_id} />}
 
                                 <input type="hidden" name="course_id" value={course.course_id} />
 
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-40 font-bold uppercase text-xs mt-2.5">
+                                    <Label className="mt-2.5 w-40 text-xs font-bold text-gray-500 uppercase">
                                         Course <span className="text-red">*</span>
                                     </Label>
                                     <Input disabled readOnly value={course.name} />
                                 </div>
 
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-40 font-bold uppercase text-xs mt-2.5" htmlFor="name">
+                                    <Label className="mt-2.5 w-40 text-xs font-bold text-gray-500 uppercase" htmlFor="name">
                                         Name <span className="text-red">*</span>
                                     </Label>
                                     <div className="w-full">
@@ -67,11 +61,11 @@ export default function CreateSubjectModal({ course, setOpen, subject = undefine
                                 </div>
 
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-40 font-bold uppercase text-xs mt-2.5" htmlFor="semester">
+                                    <Label className="mt-2.5 w-40 text-xs font-bold text-gray-500 uppercase" htmlFor="semester">
                                         Semester <span className="text-red">*</span>
                                     </Label>
                                     <div className="w-full">
-                                        <Select name='semester' defaultValue={subject?.semester.toString()}>
+                                        <Select name="semester" defaultValue={subject?.semester.toString()}>
                                             <SelectTrigger id="semester">
                                                 <SelectValue placeholder="Select semester" />
                                             </SelectTrigger>
@@ -86,7 +80,7 @@ export default function CreateSubjectModal({ course, setOpen, subject = undefine
                                 </div>
 
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-40 font-bold uppercase text-xs mt-2.5" htmlFor="code">
+                                    <Label className="mt-2.5 w-40 text-xs font-bold text-gray-500 uppercase" htmlFor="code">
                                         Code
                                     </Label>
                                     <div className="w-full">
@@ -102,7 +96,7 @@ export default function CreateSubjectModal({ course, setOpen, subject = undefine
                                 </div>
 
                                 <div className="flex">
-                                    <Label className="text-gray-500 w-40 font-bold uppercase text-xs mt-2.5" htmlFor="units">
+                                    <Label className="mt-2.5 w-40 text-xs font-bold text-gray-500 uppercase" htmlFor="units">
                                         Units
                                     </Label>
                                     <div className="w-full">

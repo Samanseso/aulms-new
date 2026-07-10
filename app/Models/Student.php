@@ -8,11 +8,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Laravel\Scout\Attributes\SearchUsingFullText;
+use Laravel\Scout\Searchable;
 
 class Student extends Model 
 {
     /** @use HasFactory<\Database\Factories\StudentModelFactory> */
-    use HasFactory, SoftDeletes;
+    use HasFactory, Searchable, SoftDeletes;
 
     protected $table = 'students';
     protected $primaryKey = 'student_id';
@@ -34,6 +36,28 @@ class Student extends Model
         'course_id',
         'branch_id',
     ];
+
+    public function toSearchableArray(): array
+    {
+        return [
+            'first_name' => $this->first_name,
+            'middle_name' => $this->middle_name,
+            'last_name' => $this->last_name,
+            'email' => $this->email,
+            'student_number' => $this->student_number,
+            'branches.name' => null,
+            'courses.name' => null,
+            'courses.code' => null,
+        ];
+    }
+
+    public function newScoutQuery($builder)
+    {
+        return $this->newQuery()
+            ->select('students.*')
+            ->leftJoin('branches', 'students.branch_id', '=', 'branches.branch_id')
+            ->leftJoin('courses', 'students.course_id', '=', 'courses.course_id');
+    }
 
 
     /* =========================================================
@@ -65,12 +89,7 @@ class Student extends Model
         return $this->hasOne(StudentEnrollment::class, 'student_id')->where('is_current', true);
     }
 
-    public function tasks()
-    {
-        return $this->section
-            ? $this->section->tasks()
-            : collect();
-    }
+
 
     public function submissions()
     {
@@ -105,8 +124,8 @@ class Student extends Model
             ActivitySubmission::class,
             'student_id',     // FK on ActivitySubmission
             'submission_id',  // FK on ActivitySubmissionEssay
-            'id',
-            'id'
+            'student_id',     // Local key on Student
+            'id'              // Local key on ActivitySubmission
         );
     }
 

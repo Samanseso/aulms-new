@@ -1,28 +1,16 @@
+import { EmptyTableState } from '@/components/empty-table-state';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
+import { destroy } from '@/routes/quizzes';
 import type { Quiz, Section } from '@/types';
 import { Link, router } from '@inertiajs/react';
-import {
-    Calendar,
-    CalendarCheck,
-    CalendarClock,
-    Clock,
-    Copy,
-    ListPlus,
-    Pencil,
-    Plus,
-    Search,
-    Trash2,
-} from 'lucide-react';
+import { Calendar, CalendarCheck, CalendarClock, Clock, Copy, ListPlus, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useConfirmAction } from '../context/confirm-action-context';
 import StatusTag from '../status-tag';
+import { useSidebar } from '../ui/sidebar';
 import { CopyClassworkDialog } from './copy-classwork-dialog';
 
 interface QuizListProps {
@@ -63,6 +51,9 @@ export function QuizList({ quizzes, sections, section, assessmentType, title }: 
     const [termFilter, setTermFilter] = useState('all');
     const [statusFilter, setStatusFilter] = useState('all');
 
+    const { setConfirmActionContent } = useConfirmAction();
+    const { open } = useSidebar();
+
     const baseHref = `/instructor/classes/${section.section_id}/${assessmentType}`;
     const itemLabel = title;
 
@@ -79,14 +70,7 @@ export function QuizList({ quizzes, sections, section, assessmentType, title }: 
 
             const matchesSearch =
                 !needle ||
-                [
-                    quiz.term,
-                    quiz.quiz_no,
-                    quiz.title,
-                    quiz.status,
-                    quiz.total_points,
-                    quiz.time_limit_minutes,
-                ]
+                [quiz.term, quiz.quiz_no, quiz.title, quiz.status, quiz.total_points, quiz.time_limit_minutes]
                     .filter(Boolean)
                     .join(' ')
                     .toLowerCase()
@@ -99,16 +83,8 @@ export function QuizList({ quizzes, sections, section, assessmentType, title }: 
         });
     }, [quizzes, search, termFilter, statusFilter]);
 
-    function deleteQuiz(quiz: Quiz) {
-        if (!window.confirm(`Delete "${quiz.title}"?`)) return;
-
-        router.delete(route('quizzes.destroy', quiz.quiz_id), {
-            preserveScroll: true,
-        });
-    }
-
     return (
-        <div className="relative min-h-[640px] p-5 pb-24">
+        <div className="">
             <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div className="flex flex-wrap gap-2">
                     <Input
@@ -119,7 +95,7 @@ export function QuizList({ quizzes, sections, section, assessmentType, title }: 
                         className="w-[12rem]"
                     />
 
-                    <Select value={termFilter} onValueChange={setTermFilter}>
+                    <Select onValueChange={setTermFilter}>
                         <SelectTrigger className="w-[10rem]">
                             <SelectValue placeholder="Select term" />
                         </SelectTrigger>
@@ -133,7 +109,7 @@ export function QuizList({ quizzes, sections, section, assessmentType, title }: 
                         </SelectContent>
                     </Select>
 
-                    <Select value={statusFilter} onValueChange={setStatusFilter}>
+                    <Select onValueChange={setStatusFilter}>
                         <SelectTrigger className="w-[10rem]">
                             <SelectValue placeholder="Select status" />
                         </SelectTrigger>
@@ -155,11 +131,9 @@ export function QuizList({ quizzes, sections, section, assessmentType, title }: 
             </div>
 
             {filteredQuizzes.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white py-20 text-slate-400">
-                    <p className="text-sm">No {itemLabel.toLowerCase()} found.</p>
-                </div>
+                <EmptyTableState message={`No ${itemLabel.toLowerCase()} found.`} />
             ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3', open ? 'lg:grid-cols-2' : 'lg:grid-cols-3')}>
                     {filteredQuizzes.map((quiz) => (
                         <div
                             key={quiz.quiz_id}
@@ -176,13 +150,15 @@ export function QuizList({ quizzes, sections, section, assessmentType, title }: 
                                     <div className="mb-1 flex items-center gap-2 text-xs text-slate-400">
                                         <span>{quiz.term ?? 'Preliminaries'}</span>
                                         <span>·</span>
-                                        <span>{itemLabel} #{quiz.quiz_no}</span>
+                                        <span>
+                                            {itemLabel} #{quiz.quiz_no}
+                                        </span>
                                     </div>
 
                                     <Link
                                         data-stop-click
                                         href={`${baseHref}/${quiz.quiz_id}`}
-                                        className="block truncate font-semibold text-slate-800 hover:text-blue"
+                                        className="hover:text-blue line-clamp-2 min-h-10 text-lg font-semibold text-slate-800 dark:text-neutral-200"
                                         title={quiz.title}
                                     >
                                         {quiz.title}
@@ -192,7 +168,7 @@ export function QuizList({ quizzes, sections, section, assessmentType, title }: 
                                 <StatusTag text={statusText(quiz.status)} />
                             </div>
 
-                            <div className="flex flex-col gap-2 px-5 py-6 text-xs text-slate-500">
+                            <div className="flex flex-col gap-2 px-5 py-3 text-xs text-slate-500">
                                 <div className="flex items-center gap-2">
                                     <CalendarCheck className="size-3.5 shrink-0 text-slate-400" />
                                     <span className="w-16 text-slate-400">Created</span>
@@ -228,18 +204,13 @@ export function QuizList({ quizzes, sections, section, assessmentType, title }: 
                                 <Button
                                     data-stop-click
                                     size="icon"
-                                    className="rounded-full"
+                                    tooltip={`Copy ${itemLabel.toLocaleLowerCase()}`}
                                     onClick={() => setCopyQuiz(quiz)}
                                 >
                                     <Copy className="size-4" />
                                 </Button>
 
-                                <Button
-                                    data-stop-click
-                                    size="icon"
-                                    className="rounded-full bg-[#46bfd3]"
-                                    asChild
-                                >
+                                <Button data-stop-click size="icon" tooltip={`Edit questions`} className="bg-[#46bfd3]" asChild>
                                     <Link href={`${baseHref}/${quiz.quiz_id}/questions`}>
                                         <ListPlus className="size-4" />
                                     </Link>
@@ -248,7 +219,8 @@ export function QuizList({ quizzes, sections, section, assessmentType, title }: 
                                 <Button
                                     data-stop-click
                                     size="icon"
-                                    className="rounded-full bg-yellow-500"
+                                    tooltip={`Edit ${itemLabel.toLocaleLowerCase()}`}
+                                    className="bg-yellow-500"
                                     asChild
                                 >
                                     <Link href={`${baseHref}/${quiz.quiz_id}/edit`}>
@@ -259,8 +231,15 @@ export function QuizList({ quizzes, sections, section, assessmentType, title }: 
                                 <Button
                                     data-stop-click
                                     size="icon"
-                                    className="rounded-full bg-rose-500"
-                                    onClick={() => deleteQuiz(quiz)}
+                                    tooltip={`Delete ${itemLabel.toLocaleLowerCase()}`}
+                                    className="bg-rose-500"
+                                    onClick={() =>
+                                        setConfirmActionContent({
+                                            url: destroy(quiz.quiz_id),
+                                            action: 'Delete',
+                                            message: 'Are you sure you want to delete ' + quiz.title,
+                                        })
+                                    }
                                 >
                                     <Trash2 className="size-4" />
                                 </Button>

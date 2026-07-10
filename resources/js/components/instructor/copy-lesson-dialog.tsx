@@ -4,6 +4,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Spinner } from '@/components/ui/spinner';
 import type { Lesson, Section } from '@/types';
 import { useForm } from '@inertiajs/react';
+import { Checkbox } from '../ui/checkbox';
+import { Label } from '../ui/label';
 
 interface CopyLessonDialogProps {
     lesson: Lesson;
@@ -34,37 +36,15 @@ export function CopyLessonDialog({ lesson, sections, currentSectionId, onOpenCha
     return (
         <Dialog open={true} onOpenChange={onOpenChange}>
             <DialogContent className="bg-white sm:max-w-2xl">
-                <DialogHeader className="-m-6 mb-0 border-b border-slate-200 px-6 py-4 text-left ">
+                <DialogHeader className="-m-6 mb-0 border-b border-slate-200 px-6 py-4 text-left">
                     <DialogTitle className="text-base">COPY LESSON</DialogTitle>
                     <DialogDescription className="text-slate-700">Copy {lesson.title} to another assigned class.</DialogDescription>
                 </DialogHeader>
 
                 <div>
-                    <h3 className="text-center text-sm font-medium text-slate-700 rounded-sm bg-slate-200 py-4">Lesson {lesson.lesson_no}: {lesson.title}</h3>
-
-                    <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className="text-xs font-medium text-slate-500">School Year</label>
-                            <select
-                                value={data.school_year}
-                                onChange={(event) => setData('school_year', event.target.value)}
-                                className="mt-1 h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm"
-                            >
-                                <option value="2025-2026">2025-2026</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className="text-xs font-medium text-slate-500">Semester</label>
-                            <select
-                                value={data.semester}
-                                onChange={(event) => setData('semester', event.target.value)}
-                                className="mt-1 h-10 w-full rounded-sm border border-slate-200 bg-white px-3 text-sm"
-                            >
-                                <option value="1st">1st</option>
-                                <option value="2nd">2nd</option>
-                            </select>
-                        </div>
-                    </div>
+                    <h3 className="rounded-sm bg-slate-200 py-4 text-center text-sm font-medium text-slate-700">
+                        Lesson {lesson.lesson_no}: {lesson.title}
+                    </h3>
 
                     <div className="mt-5">
                         <p className="text-xs font-medium text-slate-500">
@@ -76,22 +56,21 @@ export function CopyLessonDialog({ lesson, sections, currentSectionId, onOpenCha
                                 <div className="px-4 py-5 text-sm text-slate-400">No other assigned classes are available.</div>
                             ) : (
                                 targetSections.map((section) => (
-                                    <label
+                                    <Label
                                         key={section.section_id}
                                         className="flex cursor-pointer items-center gap-3 px-4 py-3 text-sm hover:bg-slate-50"
                                     >
-                                        <input
-                                            type="checkbox"
+                                        <Checkbox
                                             checked={data.section_ids.includes(section.section_id)}
-                                            onChange={(event) => toggleSection(section.section_id, event.target.checked)}
-                                            className="size-4 rounded border-slate-300"
+                                            onCheckedChange={(checked) => toggleSection(section.section_id, checked === true)}
+                                            className="size-5"
                                         />
                                         <span>
                                             {section.code}
                                             {section.subject?.code ? ` / ${section.subject.code}` : ''}
                                             {section.schedule ? ` (${section.schedule})` : ''}
                                         </span>
-                                    </label>
+                                    </Label>
                                 ))
                             )}
                         </div>

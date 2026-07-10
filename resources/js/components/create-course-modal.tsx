@@ -51,7 +51,7 @@ export default function CreateCourseModal({ branches, departments, setOpen, cour
 
     return (
         <Dialog open={true} onOpenChange={setOpen}>
-            <DialogContent className="bg-white lg:max-w-xl">
+            <DialogContent className="bg-card lg:max-w-xl">
                 <DialogTitle>{editMode ? 'Edit Course' : 'Create Course'}</DialogTitle>
                 <DialogDescription>
                     {editMode ? 'Update the details of the course.' : 'Fill in the details to create a new course.'}

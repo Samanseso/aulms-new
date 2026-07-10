@@ -22,7 +22,9 @@ Route::middleware(['auth', 'role:instructor'])->group(function () {
     Route::post('/quizzes/{quiz}/copy', [QuizController::class, 'copy'])->name('quizzes.copy');
     Route::patch('/quizzes/{quiz}/finalize', [QuizController::class, 'finalize'])->name('quizzes.finalize');
     Route::post('/quizzes/{quiz}/questions', [QuizController::class, 'storeQuestion'])->name('quiz-questions.store');
+    Route::patch('/quizzes/{quiz}/questions/reorder', [QuizController::class, 'reorderQuestions'])->name('quiz-questions.reorder');
     Route::patch('/quiz-questions/{question}', [QuizController::class, 'updateQuestion'])->name('quiz-questions.update');
     Route::delete('/quiz-questions/{question}', [QuizController::class, 'destroyQuestion'])->name('quiz-questions.destroy');
     Route::post('/quizzes/{quiz}/post-to-students', [QuizController::class, 'postToStudents'])->name('quizzes.post-to-students');
+    Route::post('/quiz-responses/{response}/grade', [QuizController::class, 'gradeResponse'])->name('quiz-responses.grade');
 });

@@ -29,8 +29,8 @@ class Enrollment extends Model
     protected function casts(): array
     {
         return [
-            'enrolled_at' => 'string',
-            'dropped_at' => 'string',
+            'enrolled_at' => 'datetime',
+            'dropped_at' => 'datetime',
             'final_grade' => 'decimal:2',
         ];
     }

@@ -31,6 +31,11 @@ class SchoolYear extends Model
         'updated_at' => 'datetime',
     ];
 
+    public static function activeId(): ?int
+    {
+        return self::query()->where('is_active', true)->value('school_year_id');
+    }
+
     public function academicTerms(): HasMany
     {
         return $this->hasMany(AcademicTerm::class, 'school_year_id', 'school_year_id');

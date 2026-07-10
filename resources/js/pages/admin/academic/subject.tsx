@@ -9,7 +9,7 @@ const Subject = () => {
     const breadcrumbs: BreadcrumbItem[] = props.course
         ? [
               {
-                  title: 'Academic Management',
+                  title: 'Academic',
                   href: route('course.index'),
               },
               {
@@ -19,7 +19,7 @@ const Subject = () => {
           ]
         : [
               {
-                  title: 'Academic Management',
+                  title: 'Academic',
                   href: route('course.index'),
               },
               {

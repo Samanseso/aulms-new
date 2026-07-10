@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Activity;
 use App\Models\ActivitySubmission;
 use App\Models\Section;
+use App\Models\Student;
+use App\Support\LmsNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -90,7 +93,7 @@ class ActivityController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, LmsNotificationService $notifications): RedirectResponse
     {
         $validated = $request->validate($this->rules());
 
@@ -102,8 +105,19 @@ class ActivityController extends Controller
             ...$validated,
             'instructor_id' => $instructor->instructor_id,
         ]);
+        $this->audit('activity.created', $activity, ['title' => $activity->title]);
 
-        return redirect()->route('instructor.classes.written-works', ["section" => $section->section_id])->with($this->modalFlash('Activity', 'create', "Activity {$activity->title} was created successfully."));
+        if ($activity->status === 'published') {
+            $notifications->createForSectionStudents(
+                $section,
+                'activity.published',
+                "New Activity: {$activity->title}",
+                "A new activity has been posted in {$section->code}.",
+                "/lms/classes/{$section->section_id}/activities"
+            );
+        }
+
+        return redirect()->route('instructor.classes.activity', ["section" => $section->section_id])->with($this->modalFlash('Activity', 'create', "Activity {$activity->title} was created successfully."));
     }
 
     public function update(Request $request, Activity $activity): RedirectResponse
@@ -112,8 +126,9 @@ class ActivityController extends Controller
         $this->ensureActivityBelongsToInstructor($activity, $instructor->instructor_id);
 
         $activity->update($request->validate($this->rules(false)));
+        $this->audit('activity.updated', $activity, ['title' => $activity->title]);
 
-        return redirect()->route('instructor.classes.written-works', ["section" => $activity->section_id])->with($this->modalFlash('Activity', 'update', "Activity {$activity->title} was updated successfully."));
+        return redirect()->route('instructor.classes.activity', ["section" => $activity->section_id])->with($this->modalFlash('Activity', 'update', "Activity {$activity->title} was updated successfully."));
     }
 
     public function destroy(Request $request, Activity $activity): RedirectResponse
@@ -123,6 +138,7 @@ class ActivityController extends Controller
 
         $activityTitle = $activity->title;
         $activity->delete();
+        $this->audit('activity.deleted', $activity, ['title' => $activityTitle]);
 
         return back()->with($this->modalFlash('Activity', 'delete', "Activity {$activityTitle} was deleted successfully."));
     }
@@ -153,7 +169,7 @@ class ActivityController extends Controller
         return back()->with($this->modalFlash('Activity', 'copy', "Activity {$activity->title} was copied to {$sections->count()} section(s) successfully."));
     }
 
-    public function postGrades(Request $request, Activity $activity): RedirectResponse
+    public function postGrades(Request $request, Activity $activity, LmsNotificationService $notifications): RedirectResponse
     {
         $instructor = $this->instructorFor($request);
         $this->ensureActivityBelongsToInstructor($activity, $instructor->instructor_id);
@@ -165,44 +181,68 @@ class ActivityController extends Controller
             'grades.*.feedback' => ['nullable', 'string'],
         ]);
 
-        foreach ($validated['grades'] as $grade) {
-            $score = $grade['score'] ?? null;
-            $feedback = $grade['feedback'] ?? null;
-            $hasGrade = $score !== null || filled($feedback);
+        DB::transaction(function () use ($activity, $validated) {
+            foreach ($validated['grades'] as $grade) {
+                $score = $grade['score'] ?? null;
+                $feedback = $grade['feedback'] ?? null;
+                $hasGrade = $score !== null || filled($feedback);
 
-            $submission = ActivitySubmission::query()
-                ->where('activity_id', $activity->activity_id)
-                ->where('student_id', $grade['student_id'])
-                ->where('is_latest', true)
-                ->orderByDesc('submitted_at')
-                ->orderByDesc('id')
-                ->first();
+                $submission = ActivitySubmission::query()
+                    ->where('activity_id', $activity->activity_id)
+                    ->where('student_id', $grade['student_id'])
+                    ->where('is_latest', true)
+                    ->orderByDesc('submitted_at')
+                    ->orderByDesc('id')
+                    ->first();
 
-            if (! $submission && ! $hasGrade) {
-                continue;
+                if (! $submission && ! $hasGrade) {
+                    continue;
+                }
+
+                if (! $submission) {
+                    $submission = new ActivitySubmission([
+                        'activity_id' => $activity->activity_id,
+                        'student_id' => $grade['student_id'],
+                        'type' => 'manual',
+                        'attempt_number' => 1,
+                        'is_latest' => true,
+                        'status' => $hasGrade ? 'graded' : 'pending',
+                    ]);
+                }
+
+                $submission->score = $score;
+                $submission->feedback = $feedback;
+
+                if ($hasGrade) {
+                    $submission->status = 'graded';
+                } elseif (! $submission->submitted_at) {
+                    $submission->status = 'pending';
+                }
+
+                $submission->save();
             }
+        });
+        $this->audit('activity.grades_posted', $activity, ['grades_count' => count($validated['grades'])]);
 
-            if (! $submission) {
-                $submission = new ActivitySubmission([
-                    'activity_id' => $activity->activity_id,
-                    'student_id' => $grade['student_id'],
-                    'type' => 'manual',
-                    'attempt_number' => 1,
-                    'is_latest' => true,
-                    'status' => $hasGrade ? 'graded' : 'pending',
-                ]);
+        $studentIds = collect($validated['grades'])
+            ->filter(fn ($grade) => ($grade['score'] ?? null) !== null)
+            ->pluck('student_id')
+            ->unique()
+            ->values();
+
+        if ($studentIds->isNotEmpty()) {
+            $activity->loadMissing('section');
+            $students = Student::query()->whereIn('student_id', $studentIds)->get(['student_id', 'user_id']);
+
+            foreach ($students as $student) {
+                $notifications->createForUser(
+                    $student->user_id,
+                    'activity_graded',
+                    'Activity graded: '.$activity->title,
+                    'Your activity score has been posted.',
+                    "/lms/classes/{$activity->section_id}/activity/{$activity->activity_id}"
+                );
             }
-
-            $submission->score = $score;
-            $submission->feedback = $feedback;
-
-            if ($hasGrade) {
-                $submission->status = 'graded';
-            } elseif (! $submission->submitted_at) {
-                $submission->status = 'pending';
-            }
-
-            $submission->save();
         }
 
         return back()->with($this->modalFlash('Activity grades', 'grade', 'Activity grades were saved successfully.'));
@@ -220,6 +260,7 @@ class ActivityController extends Controller
             'release_at' => ['nullable', 'date'],
             'due_at' => ['nullable', 'date'],
             'max_points' => ['nullable', 'integer', 'min:0'],
+            'max_attempts' => ['nullable', 'integer', 'min:1', 'max:50'],
             'status' => ['required', 'string', Rule::in(['draft', 'published', 'closed'])],
         ];
     }
@@ -246,6 +287,12 @@ class ActivityController extends Controller
     {
         return Section::query()
             ->where('instructor_id', $instructorId)
+            ->when(\App\Models\SchoolYear::activeId(), function ($query, $activeSchoolYearId) {
+                $query->where(function ($sub) use ($activeSchoolYearId) {
+                    $sub->where('school_year_id', $activeSchoolYearId)
+                        ->orWhereNull('school_year_id');
+                });
+            })
             ->with(['subject', 'course'])
             ->orderBy('code')
             ->get();

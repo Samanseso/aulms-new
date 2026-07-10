@@ -7,8 +7,11 @@ use App\Models\PerformanceTaskFile;
 use App\Models\PerformanceTaskGrade;
 use App\Models\Rubric;
 use App\Models\Section;
+use App\Models\Student;
+use App\Support\LmsNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -31,6 +34,12 @@ class PerformanceTaskController extends Controller
             'activeSection' => $this->activeSection($section),
             'sections' => Section::query()
                 ->where('instructor_id', $instructor->instructor_id)
+                ->when(\App\Models\SchoolYear::activeId(), function ($query, $activeSchoolYearId) {
+                    $query->where(function ($sub) use ($activeSchoolYearId) {
+                        $sub->where('school_year_id', $activeSchoolYearId)
+                            ->orWhereNull('school_year_id');
+                    });
+                })
                 ->with(['subject', 'course'])
                 ->orderBy('code')
                 ->get(),
@@ -84,7 +93,7 @@ class PerformanceTaskController extends Controller
         abort_unless((int) $performanceTask->section_id === (int) $section->section_id, 404);
 
         $section->load(['subject', 'course', 'enrollments.student']);
-        $performanceTask->load(['rubric.criteria.ratings', 'files', 'grades.student']);
+        $performanceTask->load(['rubric.criteria.ratings', 'files', 'grades.student', 'submissions']);
 
         return Inertia::render('instructor/performance-task-detail', [
             'section' => $section,
@@ -92,10 +101,11 @@ class PerformanceTaskController extends Controller
             'performanceTask' => $performanceTask,
             'students' => $section->enrollments->pluck('student')->filter()->values(),
             'grades' => $performanceTask->grades,
+            'submissions' => $performanceTask->submissions,
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, LmsNotificationService $notifications): RedirectResponse
     {
         $validated = $request->validate([
             'section_id' => ['required', 'integer', 'exists:sections,section_id'],
@@ -124,8 +134,19 @@ class PerformanceTaskController extends Controller
             'instructor_id' => $instructor->instructor_id,
             'allow_late_submission' => (bool) ($validated['allow_late_submission'] ?? false),
         ]);
+        $this->audit('performance_task.created', $performanceTask, ['title' => $performanceTask->title]);
 
         $this->storeAttachment($request, $performanceTask);
+
+        if ($performanceTask->status === 'published') {
+            $notifications->createForSectionStudents(
+                $section,
+                'performance_task.published',
+                "New Performance Task: {$performanceTask->title}",
+                "A new performance task has been posted in {$section->code}.",
+                "/lms/classes/{$section->section_id}/performance-tasks"
+            );
+        }
 
         return redirect()->route('instructor.classes.performance-tasks', ["section" => $section->section_id])->with($this->modalFlash('Performance task', 'create', "Performance task {$performanceTask->title} was created successfully."));
     }
@@ -154,6 +175,7 @@ class PerformanceTaskController extends Controller
         $validated['allow_late_submission'] = (bool) ($validated['allow_late_submission'] ?? false);
         $performanceTask->update($validated);
         $this->storeAttachment($request, $performanceTask);
+        $this->audit('performance_task.updated', $performanceTask, ['title' => $performanceTask->title]);
 
         return redirect()->route('instructor.classes.performance-tasks', ["section" => $performanceTask->section_id])->with($this->modalFlash('Performance task', 'update', "Performance task {$performanceTask->title} was updated successfully."));
     }
@@ -164,7 +186,18 @@ class PerformanceTaskController extends Controller
         $this->ensureTaskBelongsToInstructor($performanceTask, $instructor->instructor_id);
 
         $performanceTaskTitle = $performanceTask->title;
-        $performanceTask->delete();
+
+        DB::transaction(function () use ($performanceTask) {
+            $performanceTask->loadMissing('files');
+
+            foreach ($performanceTask->files as $file) {
+                $this->deletePublicFile($file->url);
+                $file->delete();
+            }
+
+            $performanceTask->delete();
+        });
+        $this->audit('performance_task.deleted', $performanceTask, ['title' => $performanceTaskTitle]);
 
         return back()->with($this->modalFlash('Performance task', 'delete', "Performance task {$performanceTaskTitle} was deleted successfully."));
     }
@@ -204,7 +237,7 @@ class PerformanceTaskController extends Controller
         return back()->with($this->modalFlash('Performance task', 'copy', "Performance task {$performanceTask->title} was copied to {$sections->count()} section(s) successfully."));
     }
 
-    public function postGrades(Request $request, PerformanceTask $performanceTask): RedirectResponse
+    public function postGrades(Request $request, PerformanceTask $performanceTask, LmsNotificationService $notifications): RedirectResponse
     {
         $instructor = $this->instructorFor($request);
         $this->ensureTaskBelongsToInstructor($performanceTask, $instructor->instructor_id);
@@ -216,18 +249,41 @@ class PerformanceTaskController extends Controller
             'grades.*.feedback' => ['nullable', 'string'],
         ]);
 
-        foreach ($validated['grades'] as $grade) {
-            PerformanceTaskGrade::updateOrCreate(
-                [
-                    'performance_task_id' => $performanceTask->performance_task_id,
-                    'student_id' => $grade['student_id'],
-                ],
-                [
-                    'score' => $grade['score'] ?? null,
-                    'feedback' => $grade['feedback'] ?? null,
-                    'posted_at' => now(),
-                ]
-            );
+        DB::transaction(function () use ($performanceTask, $validated) {
+            foreach ($validated['grades'] as $grade) {
+                PerformanceTaskGrade::updateOrCreate(
+                    [
+                        'performance_task_id' => $performanceTask->performance_task_id,
+                        'student_id' => $grade['student_id'],
+                    ],
+                    [
+                        'score' => $grade['score'] ?? null,
+                        'feedback' => $grade['feedback'] ?? null,
+                        'posted_at' => now(),
+                    ]
+                );
+            }
+        });
+        $this->audit('performance_task.grades_posted', $performanceTask, ['grades_count' => count($validated['grades'])]);
+
+        $studentIds = collect($validated['grades'])
+            ->filter(fn ($grade) => ($grade['score'] ?? null) !== null)
+            ->pluck('student_id')
+            ->unique()
+            ->values();
+
+        if ($studentIds->isNotEmpty()) {
+            $students = Student::query()->whereIn('student_id', $studentIds)->get(['student_id', 'user_id']);
+
+            foreach ($students as $student) {
+                $notifications->createForUser(
+                    $student->user_id,
+                    'performance_task_graded',
+                    'Performance task graded: '.$performanceTask->title,
+                    'Your performance task score has been posted.',
+                    "/lms/classes/{$performanceTask->section_id}/performance-tasks/{$performanceTask->performance_task_id}"
+                );
+            }
         }
 
         return back()->with($this->modalFlash('Performance task grades', 'grade', 'Performance task grades were saved successfully.'));
@@ -290,5 +346,25 @@ class PerformanceTaskController extends Controller
             'original_name' => $file->getClientOriginalName(),
             'uploaded_by' => $request->user()->user_id,
         ]);
+    }
+
+    private function deletePublicFile(?string $url): void
+    {
+        if (blank($url)) {
+            return;
+        }
+
+        if (str_starts_with($url, 'http://') || str_starts_with($url, 'https://')) {
+            return;
+        }
+
+        $path = parse_url($url, PHP_URL_PATH) ?: $url;
+        $path = str_starts_with($path, '/storage/')
+            ? substr($path, strlen('/storage/'))
+            : ltrim($path, '/');
+
+        if ($path !== '' && ! str_starts_with($path, 'http')) {
+            Storage::disk('public')->delete($path);
+        }
     }
 }

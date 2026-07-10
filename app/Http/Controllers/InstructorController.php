@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Branch;
+use App\Models\Department;
 use App\Models\Instructor;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -12,33 +13,93 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use App\Http\Controllers\Concerns\HandlesImports;
+use App\Imports\InstructorImport;
+use App\Exports\InstructorExport;
+use Maatwebsite\Excel\Facades\Excel;
+use Illuminate\Support\Facades\Cache;
 
 class InstructorController extends Controller
 {
+    use HandlesImports;
+
     public function index(Request $request)
     {
         $rows = min(max((int) $request->input('rows', 10), 1), 100);
         $search = trim((string) $request->input('search', ''));
+        $branchId = $request->integer('branch_id');
+        $departmentId = $request->integer('department_id');
+        $status = $request->input('status');
+        $sortBy = $request->input('sort_by', 'created_at');
+        $sortDir = $request->input('sort_dir', 'desc');
 
-        $instructors = Instructor::query()
-            ->with('user:user_id,status')
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($inner) use ($search) {
-                    $inner
-                        ->where('first_name', 'like', "%{$search}%")
-                        ->orWhere('last_name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('branch', 'like', "%{$search}%")
-                        ->orWhere('department', 'like', "%{$search}%");
-                });
-            })
-            ->orderBy('last_name')
-            ->orderBy('first_name')
-            ->paginate($rows)
-            ->withQueryString();
+        $allowedSorts = ['last_name', 'first_name', 'email', 'status', 'created_at'];
+        if (!in_array($sortBy, $allowedSorts)) {
+            $sortBy = 'created_at';
+        }
+        $sortDir = in_array(strtolower($sortDir), ['asc', 'desc']) ? $sortDir : 'desc';
+
+        if ($search !== '') {
+            $instructors = Instructor::search($search)
+                ->query(fn ($query) => $query->with([
+                    'user:user_id,status',
+                    'branch:branch_id,name',
+                    'department:department_id,name',
+                ])
+                ->when($branchId, fn($q) => $q->where('instructors.branch_id', $branchId))
+                ->when($departmentId, fn($q) => $q->where('instructors.department_id', $departmentId))
+                ->when($status, fn($q) => $q->whereHas('user', fn($uq) => $uq->where('users.status', $status)))
+                ->when($sortBy === 'status', function ($q) use ($sortDir) {
+                    $q->join('users', 'instructors.user_id', '=', 'users.user_id')
+                      ->orderBy('users.status', $sortDir);
+                }, function ($q) use ($sortBy, $sortDir) {
+                    $q->orderBy("instructors.{$sortBy}", $sortDir);
+                })
+                )
+                ->paginate($rows)
+                ->withQueryString();
+        } else {
+            $instructors = Instructor::query()
+                ->with(['user:user_id,status', 'branch:branch_id,name', 'department:department_id,name'])
+                ->when($branchId, fn($q) => $q->where('branch_id', $branchId))
+                ->when($departmentId, fn($q) => $q->where('department_id', $departmentId))
+                ->when($status, fn($q) => $q->whereHas('user', fn($uq) => $uq->where('status', $status)))
+                ->when($sortBy === 'status', function ($q) use ($sortDir) {
+                    $q->join('users', 'instructors.user_id', '=', 'users.user_id')
+                      ->select('instructors.*')
+                      ->orderBy('users.status', $sortDir);
+                }, function ($q) use ($sortBy, $sortDir) {
+                    $q->orderBy($sortBy, $sortDir);
+                })
+                ->paginate($rows)
+                ->withQueryString();
+        }
 
         return Inertia::render('admin/users/instructors', [
             'instructors' => $instructors,
+            'branches' => Branch::query()->orderBy('name')->get(),
+            'departments' => Department::with('branch')->orderBy('name')->get(),
+        ]);
+    }
+
+    public function create()
+    {
+        return Inertia::render('admin/users/instructor-form', [
+            'instructor' => null,
+            'branches' => Branch::query()->orderBy('name')->get(),
+            'departments' => Department::with('branch')->orderBy('name')->get(),
+        ]);
+    }
+
+    public function edit(Instructor $instructor)
+    {
+        $instructor->load(['user:user_id,status', 'branch:branch_id,name', 'department:department_id,name']);
+
+        return Inertia::render('admin/users/instructor-form', [
+            'instructor' => $instructor,
+            'branches' => Branch::query()->orderBy('name')->get(),
+            'departments' => Department::with('branch')->orderBy('name')->get(),
         ]);
     }
 
@@ -49,8 +110,14 @@ class InstructorController extends Controller
             'first_name' => 'required|string|max:255',
             'last_name'  => 'required|string|max:255',
             'email'      => 'required|email|unique:users,email',
-            'branch'     => 'required|string|max:255',
-            'department' => 'required|string|max:255',
+            'branch_id'  => ['required', 'integer', 'exists:branches,branch_id'],
+            'department_id' => [
+                'required',
+                'integer',
+                Rule::exists('departments', 'department_id')->where(function ($query) use ($request) {
+                    $query->where('branch_id', $request->integer('branch_id'));
+                }),
+            ],
         ]);
 
         DB::beginTransaction();
@@ -67,23 +134,19 @@ class InstructorController extends Controller
             ]);
 
             // CREATE INSTRUCTOR
-            Instructor::create([
+            $instructor = Instructor::create([
                 'first_name' => $validated['first_name'],
                 'last_name'  => $validated['last_name'],
                 'email'      => $validated['email'],
-                'branch'     => $validated['branch'],
-                'department' => $validated['department'],
+                'branch_id'  => $validated['branch_id'],
+                'department_id' => $validated['department_id'],
                 'user_id'    => $user->user_id,
             ]);
+            $this->audit('instructor.created', $instructor, ['email' => $instructor->email]);
 
             DB::commit();
 
-            return redirect()->route('instructor.index')->with([
-                'modal_status'  => 'success',
-                'modal_action'  => 'create',
-                'modal_title'   => 'Create successful!',
-                'modal_message' => "Instructor account for {$user->name} was created successfully.",
-            ]);
+            return redirect()->route('instructor.index')->with($this->modalFlash('Instructor', 'create', "Instructor account for {$user->name} was created successfully."));
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -99,8 +162,14 @@ class InstructorController extends Controller
         $validated = $request->validate([
             'first_name' => ['required', 'string', 'max:255'],
             'last_name'  => ['required', 'string', 'max:255'],
-            'branch'     => ['required', 'string', 'max:255'],
-            'department' => ['required', 'string', 'max:255'],
+            'branch_id'  => ['required', 'integer', 'exists:branches,branch_id'],
+            'department_id' => [
+                'required',
+                'integer',
+                Rule::exists('departments', 'department_id')->where(function ($query) use ($request) {
+                    $query->where('branch_id', $request->integer('branch_id'));
+                }),
+            ],
             'user_id'    => ['required', 'exists:users,user_id'],
             'status'     => ['required', 'in:active,inactive'],
         ]);
@@ -118,19 +187,15 @@ class InstructorController extends Controller
             $instructor->update([
                 'first_name' => $validated['first_name'],
                 'last_name'  => $validated['last_name'],
-                'branch'     => $validated['branch'],
-                'department' => $validated['department'],
+                'branch_id'  => $validated['branch_id'],
+                'department_id' => $validated['department_id'],
                 'user_id'    => $validated['user_id'],
             ]);
+            $this->audit('instructor.updated', $instructor, ['email' => $instructor->email]);
 
             DB::commit();
 
-            return back()->with([
-                'modal_status'  => 'success',
-                'modal_action'  => 'update',
-                'modal_title'   => 'Update successful!',
-                'modal_message' => 'Instructor was updated successfully.',
-            ]);
+            return redirect()->route('instructor.index')->with($this->modalFlash('Instructor', 'update'));
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -139,4 +204,23 @@ class InstructorController extends Controller
             ]);
         }
     }
+
+    public function import(Request $request): RedirectResponse
+    {
+        return $this->runImport(
+            $request,
+            new InstructorImport,
+            InstructorImport::importToDbMap(),
+            'Instructor import',
+            '/user/instructor',
+            'instructor.index'
+        );
+    }
+
+    public function export(Request $request)
+    {
+        $filters = $request->only(['search']);
+        return Excel::download(new InstructorExport($filters), 'instructors.xlsx');
+    }
 }
+

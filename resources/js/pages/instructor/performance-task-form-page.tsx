@@ -1,7 +1,6 @@
 import { PerformanceTaskForm } from '@/components/instructor/performance-task-form';
 import InstructorClassroomLayout from '@/layouts/instructor-classroom-layout';
 import type { PerformanceTask, Rubric, Section } from '@/types';
-import { router } from '@inertiajs/react';
 
 interface InstructorPerformanceTaskFormPageProps {
     section: Section;
@@ -19,11 +18,7 @@ export default function InstructorPerformanceTaskFormPage({ section, performance
             titleHref={performanceTasksHref}
             actionTitle={performanceTask ? 'Edit' : 'Create'}
         >
-            <PerformanceTaskForm
-                section={section}
-                rubrics={rubrics}
-                performanceTask={performanceTask}
-            />
+            <PerformanceTaskForm section={section} rubrics={rubrics} performanceTask={performanceTask} />
         </InstructorClassroomLayout>
     );
 }

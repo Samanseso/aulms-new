@@ -39,7 +39,7 @@ export default function CreateDepartmentModal({ branches, setOpen, department = 
 
     return (
         <Dialog open={true} onOpenChange={setOpen}>
-            <DialogContent className="bg-white lg:max-w-xl">
+            <DialogContent className="bg-card lg:max-w-xl">
                 <DialogTitle>{editMode ? 'Edit Department' : 'Create Department'}</DialogTitle>
                 <DialogDescription>
                     {editMode ? 'Update the details of the department.' : 'Fill in the details to create a new department.'}

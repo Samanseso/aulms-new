@@ -36,7 +36,7 @@ export default function CreateLessonModal({ section, setOpen }: CreateLessonModa
 
     return (
         <Dialog open={true} onOpenChange={setOpen}>
-            <DialogContent className="bg-white lg:max-w-xl">
+            <DialogContent className="bg-card lg:max-w-xl">
                 <DialogTitle>Add Lesson</DialogTitle>
                 <DialogDescription>
                     Add a new lesson to <span className="font-medium text-slate-700">{section.code}</span>.
@@ -46,12 +46,12 @@ export default function CreateLessonModal({ section, setOpen }: CreateLessonModa
                     <input type="hidden" name="section_id" value={section.section_id} />
 
                     <div className="flex items-center gap-3">
-                        <Label className="w-35 shrink-0 text-xs uppercase text-gray-500">Term</Label>
+                        <Label className="w-35 shrink-0 text-xs text-gray-500 uppercase">Term</Label>
                         <div className="flex-1">
                             <select
                                 value={data.term}
                                 onChange={(e) => setData('term', e.target.value)}
-                                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-300"
+                                className="h-10 w-full rounded-md border border-slate-200 bg-white dark:bg-neutral-900 px-3 text-sm text-slate-900 dark:text-neutral-100 focus:ring-2 focus:ring-slate-300 focus:outline-none"
                             >
                                 {TERM_OPTIONS.map((term) => (
                                     <option key={term} value={term}>
@@ -64,20 +64,15 @@ export default function CreateLessonModal({ section, setOpen }: CreateLessonModa
                     </div>
 
                     <div className="flex items-center gap-3">
-                        <Label className="w-35 shrink-0 text-xs uppercase text-gray-500">Lesson No.</Label>
+                        <Label className="w-35 shrink-0 text-xs text-gray-500 uppercase">Lesson No.</Label>
                         <div className="flex-1">
-                            <Input
-                                type="number"
-                                placeholder="e.g. 1"
-                                value={data.lesson_no}
-                                onChange={(e) => setData('lesson_no', e.target.value)}
-                            />
+                            <Input type="number" placeholder="e.g. 1" value={data.lesson_no} onChange={(e) => setData('lesson_no', e.target.value)} />
                             <InputError message={errors.lesson_no} />
                         </div>
                     </div>
 
                     <div className="flex items-center gap-3">
-                        <Label className="w-35 shrink-0 text-xs uppercase text-gray-500">
+                        <Label className="w-35 shrink-0 text-xs text-gray-500 uppercase">
                             Title <span className="text-red-500">*</span>
                         </Label>
                         <div className="flex-1">
@@ -91,14 +86,14 @@ export default function CreateLessonModal({ section, setOpen }: CreateLessonModa
                     </div>
 
                     <div className="flex items-start gap-3">
-                        <Label className="w-35 shrink-0 text-xs uppercase text-gray-500 mt-2.5">Description</Label>
+                        <Label className="mt-2.5 w-35 shrink-0 text-xs text-gray-500 uppercase">Description</Label>
                         <div className="flex-1">
                             <textarea
                                 rows={4}
                                 placeholder="Brief overview of the lesson..."
                                 value={data.description}
                                 onChange={(e) => setData('description', e.target.value)}
-                                className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-300"
+                                className="w-full rounded-md border border-slate-200 bg-white dark:bg-neutral-900 px-3 py-2 text-sm text-slate-900 dark:text-neutral-100 placeholder:text-slate-400 focus:ring-2 focus:ring-slate-300 focus:outline-none"
                             />
                             <InputError message={errors.description} />
                         </div>

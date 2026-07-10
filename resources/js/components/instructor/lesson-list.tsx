@@ -1,15 +1,14 @@
-import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
+import { EmptyTableState } from '@/components/empty-table-state';
+import { destroy } from '@/routes/lessons';
 import type { Lesson, LessonFile, Section } from '@/types';
-import { Link, router } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { Clock, Copy, FileText, MonitorPlay, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { CopyLessonDialog } from './copy-lesson-dialog';
+import { useConfirmAction } from '../context/confirm-action-context';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-import { Select, SelectContent, SelectTrigger, SelectValue, SelectItem } from '../ui/select';
-import { useConfirmAction } from '../context/confirm-action-context';
-import { destroy } from '@/routes/lessons';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { CopyLessonDialog } from './copy-lesson-dialog';
 
 interface LessonListProps {
     lessons: Lesson[];
@@ -35,7 +34,6 @@ function formatDate(value?: string | null) {
     });
 }
 
-
 function firstFile(lesson: Lesson) {
     return lesson.files?.[0] ?? null;
 }
@@ -53,24 +51,24 @@ function isVideoLesson(lesson: Lesson, file: LessonFile | null) {
 function LessonPreview({ lesson, file }: { lesson: Lesson; file: LessonFile | null }) {
     if (isPdf(file)) {
         return (
-            <div className="flex h-20 w-30 shrink-0 items-center justify-center rounded-sm bg-slate-100">
-                <div className="mt-1 px-3 py-1 font-bold text-slate-500">PDF</div>
+            <div className="flex h-20 w-30 shrink-0 items-center justify-center rounded-sm bg-slate-100 dark:bg-neutral-800">
+                <div className="mt-1 px-3 py-1 font-bold text-slate-500 dark:text-neutral-400">PDF</div>
             </div>
         );
     }
 
     if (isVideoLesson(lesson, file)) {
         return (
-            <div className="relative flex h-28 w-36 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-slate-100">
-                <MonitorPlay className="size-14 text-slate-600" />
-                <div className="absolute inset-x-0 bottom-0 bg-slate-900/80 px-2 py-1 text-[10px] text-white">Lesson video</div>
+            <div className="relative flex h-28 w-36 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-slate-100 dark:bg-neutral-800">
+                <MonitorPlay className="size-14 text-slate-600 dark:text-neutral-300" />
+                <div className="absolute inset-x-0 bottom-0 bg-slate-900/80 px-2 py-1 text-[10px] text-white">Video Lesson</div>
             </div>
         );
     }
 
     return (
-        <div className="flex h-20 w-30 shrink-0 items-center justify-center rounded-sm bg-slate-100">
-            <div className="mt-1 px-3 py-1 font-bold text-slate-500">
+        <div className="flex h-20 w-30 shrink-0 items-center justify-center rounded-sm bg-slate-100 dark:bg-neutral-800">
+            <div className="mt-1 px-3 py-1 font-bold text-slate-500 dark:text-neutral-400">
                 <FileText className="size-7" />
             </div>
         </div>
@@ -119,21 +117,20 @@ export function LessonList({ lessons, sections, section }: LessonListProps) {
         }, {});
     }, [filteredLessons]);
 
-
     return (
         <div className="relative min-h-[640px] p-5">
             <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div className='w-full flex space-x-2'>
+                <div className="flex w-full space-x-2">
                     <Input
-                        startIcon={<Search className='size-4.5' />}
+                        startIcon={<Search className="size-4.5" />}
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Search lesson..."
-                        className='w-[12rem]'
+                        className="w-[12rem]"
                     />
 
                     <Select onValueChange={(e) => setTermFilter(e)}>
-                        <SelectTrigger className='w-[10rem]'>
+                        <SelectTrigger className="w-[10rem]">
                             <SelectValue placeholder="Select term" />
                             <SelectContent>
                                 <SelectItem value="all">All terms</SelectItem>
@@ -145,7 +142,6 @@ export function LessonList({ lessons, sections, section }: LessonListProps) {
                             </SelectContent>
                         </SelectTrigger>
                     </Select>
-
 
                     <Select onValueChange={(value) => setTypeFilter(value)}>
                         <SelectTrigger className="w-[10rem]">
@@ -163,10 +159,7 @@ export function LessonList({ lessons, sections, section }: LessonListProps) {
 
                 <div className="flex flex-col gap-2 sm:flex-row">
                     <Button asChild>
-                        <Link
-                            href={`${baseHref}/create`}
-                            aria-label="Add lesson"
-                        >
+                        <Link href={`${baseHref}/create`} aria-label="Add lesson">
                             <Plus />
                             Add Lesson
                         </Link>
@@ -175,18 +168,14 @@ export function LessonList({ lessons, sections, section }: LessonListProps) {
             </div>
 
             {filteredLessons.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-slate-300 bg-white px-10 py-14 text-center text-sm text-slate-500">
-                    No lessons found.
-                </div>
+                <EmptyTableState message="No lessons found." />
             ) : (
                 <div className="space-y-8">
                     {Object.entries(groupedLessons).map(([termName, termLessons]) => (
                         <section key={termName}>
-                            <div className="relative mb-4 flex h-30 items-center justify-center rounded-lg overflow-hidden bg-slate-100">
-                                <img src='/assets/images/term-bg.png' className='absolute object-cover w-full h-30 z-1' />
-                                <h3 className="text-lg font-bold uppercase tracking-wide text-slate-700 z-2">
-                                    {termName}
-                                </h3>
+                            <div className="relative mb-4 flex h-30 items-center justify-center overflow-hidden rounded-lg bg-slate-100 dark:bg-neutral-800">
+                                <img src="/assets/images/term-bg.png" className="absolute z-1 h-30 w-full object-cover opacity-60 dark:opacity-30" />
+                                <h3 className="z-2 text-lg font-bold tracking-wide text-slate-700 dark:text-neutral-100 uppercase">{termName}</h3>
                             </div>
 
                             <div className="space-y-3">
@@ -196,17 +185,17 @@ export function LessonList({ lessons, sections, section }: LessonListProps) {
                                     return (
                                         <article
                                             key={lesson.lesson_id}
-                                            className="flex flex-col gap-4 rounded-lg border border-slate-200 bg-white p-4 transition hover:border-slate-300 hover:shadow-sm md:flex-row md:items-center"
+                                            className="flex flex-col gap-4 rounded-lg border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 transition hover:border-slate-300 dark:hover:border-neutral-700 hover:shadow-sm md:flex-row md:items-center"
                                         >
                                             <LessonPreview lesson={lesson} file={file} />
 
                                             <div className="min-w-0 flex-1">
-                                                <h3 className="text-base font-medium text-slate-800">
-                                                    {lesson.lesson_no ? `Lesson ${lesson.lesson_no}: ` : ''}
+                                                <h3 className="text-base font-medium text-slate-800 dark:text-neutral-200">
+                                                    {/* {lesson.lesson_no ? `Lesson ${lesson.lesson_no}: ` : ''} */}
                                                     {lesson.title}
                                                 </h3>
 
-                                                <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">
+                                                <div className="mt-1 flex items-center gap-2 text-xs text-slate-500 dark:text-neutral-400">
                                                     <Clock className="size-3" />
                                                     <p>Published on {formatDate(lesson.published_at)}</p>
                                                 </div>
@@ -214,21 +203,22 @@ export function LessonList({ lessons, sections, section }: LessonListProps) {
 
                                             <div className="flex shrink-0 items-center gap-2 self-end md:self-center">
                                                 {file && (
-                                                    <Button size="icon" tooltip="Open material" className='bg-slate-700 ' asChild>
-                                                        <a href={file.url}><FileText className="size-4" /></a>
+                                                    <Button size="icon" tooltip="Open material" className="bg-slate-700" asChild>
+                                                        <a href={file.url}>
+                                                            <FileText className="size-4" />
+                                                        </a>
                                                     </Button>
                                                 )}
 
-                                                <Button size="icon" tooltip="Copy lesson" className='' onClick={() => setCopyLesson(lesson)}                                                >
+                                                <Button size="icon" tooltip="Copy lesson" className="" onClick={() => setCopyLesson(lesson)}>
                                                     <Copy className="size-4" />
                                                 </Button>
 
-                                                <Button size="icon" tooltip="Edit lesson" className='bg-amber-400 ' asChild>
+                                                <Button size="icon" tooltip="Edit lesson" className="bg-amber-400" asChild>
                                                     <Link href={`${baseHref}/${lesson.lesson_id}/edit`}>
                                                         <Pencil className="size-4" />
                                                     </Link>
                                                 </Button>
-
 
                                                 <Button
                                                     data-stop-click
@@ -237,9 +227,9 @@ export function LessonList({ lessons, sections, section }: LessonListProps) {
                                                     onClick={() => {
                                                         setConfirmActionContent({
                                                             url: destroy(lesson.lesson_id),
-                                                            message: "Are you sure you want to delete " + lesson.title,
-                                                            action: "Delete",
-                                                        })
+                                                            message: 'Are you sure you want to delete ' + lesson.title,
+                                                            action: 'Delete',
+                                                        });
                                                     }}
                                                 >
                                                     <Trash2 className="size-4" />

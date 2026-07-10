@@ -1,9 +1,8 @@
-
-import { ModalType } from "@/types";
-import { Button } from "./ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "./ui/dialog";
-import { useState, SetStateAction } from "react";
-import { router } from "@inertiajs/react";
+import { ModalType } from '@/types';
+import { router } from '@inertiajs/react';
+import { SetStateAction, useState } from 'react';
+import { Button } from './ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from './ui/dialog';
 
 interface ModalProps {
     content: ModalType;
@@ -15,29 +14,23 @@ export function Modal({ content, setModalContent }: ModalProps) {
 
     const onModalClose = (open: boolean) => {
         if (!open) {
-            
             // this prevent modal rerender when modal values are reused
-            router.reload({ only: ['modal']});
-
+            router.reload({ only: ['modal'] });
 
             setModalContent(undefined);
             setOpen(false);
         }
-    }
+    };
 
     return (
-        <Dialog open={open} onOpenChange={open => onModalClose(open)} modal={true}>
+        <Dialog open={open} onOpenChange={(open) => onModalClose(open)} modal={true}>
             <DialogContent>
                 <DialogTitle>{content?.title}</DialogTitle>
-                <DialogDescription>
-                    {content?.message}
-                </DialogDescription>
-                <DialogFooter className="gap-2">
-                    <Button onClick={() => onModalClose(false)}>
-                        Okay
-                    </Button>
+                <DialogDescription>{content?.message}</DialogDescription>
+                <DialogFooter>
+                    <Button onClick={() => onModalClose(false)}>Okay</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-    )
+    );
 }

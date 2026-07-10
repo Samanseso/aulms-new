@@ -1,18 +1,7 @@
 import { SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import type { SharedData, Subject } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import {
-    ClipboardCheck,
-    FilePenLine,
-    FileQuestion,
-    GraduationCap,
-    HelpCircle,
-    ListChecks,
-    MessageSquareText,
-    NotebookTabs,
-    ScrollText,
-    Users,
-} from 'lucide-react';
+import { ClipboardCheck, FilePenLine, FileQuestion, HelpCircle, ListChecks, MessageSquareText, NotebookTabs, ScrollText, Users } from 'lucide-react';
 
 type ActiveSection = {
     section_id: number;
@@ -32,14 +21,13 @@ export function InstructorSectionSidebar() {
     const items = [
         { label: 'Lessons', href: `${baseHref}/lessons`, icon: NotebookTabs },
         { label: 'Attendance', href: `${baseHref}/attendance`, icon: ClipboardCheck },
-        { label: 'Written', href: `${baseHref}/written-works`, icon: FilePenLine },
+        { label: 'Activity', href: `${baseHref}/activity`, icon: FilePenLine },
         { label: 'Performance Tasks', href: `${baseHref}/performance-tasks`, icon: ListChecks },
         { label: 'Quiz', href: `${baseHref}/quiz`, icon: ScrollText },
         { label: 'Exam', href: `${baseHref}/exam`, icon: FileQuestion },
-        { label: 'Resources', href: `${baseHref}/resources`, icon: FilePenLine },
         { label: 'Forum', href: `${baseHref}/forum`, icon: MessageSquareText },
         { label: 'Class List', href: `${baseHref}/class-list`, icon: Users },
-        { label: 'Student Progress', href: `${baseHref}/student-progress`, icon: GraduationCap },
+        // { label: 'Student Progress', href: `${baseHref}/student-progress`, icon: GraduationCap },
         { label: 'Class Record', href: `${baseHref}/class-record`, icon: ClipboardCheck },
         { label: 'Support', href: `${baseHref}/support`, icon: HelpCircle },
     ];
@@ -47,9 +35,9 @@ export function InstructorSectionSidebar() {
     return (
         <>
             <SidebarGroupLabel className="mt-5">Selected Class</SidebarGroupLabel>
-            <div className="mb-2 rounded-md border border-slate-200 bg-white px-3 py-2">
-                <p className="truncate text-xs font-semibold text-slate-900">{activeSection.code}</p>
-                <p className="mt-0.5 truncate text-[11px] text-slate-500">
+            <div className="mb-2 rounded-md border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-2">
+                <p className="truncate text-xs font-semibold text-slate-900 dark:text-neutral-100">{activeSection.code}</p>
+                <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-neutral-400">
                     {activeSection.subject?.code ?? activeSection.subject?.name ?? 'Class workspace'}
                 </p>
             </div>
